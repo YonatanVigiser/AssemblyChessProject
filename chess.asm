@@ -158,7 +158,7 @@ DATASEG
 	SELECTED_NUMBER db 0
 	SELECTED_LETTER db 0
 	
-	BOARD: ; Upper half - square color | highlighted << 2, Lower half - is_black << 3 | piece type (7 is RESERVED, 0 means no piece, no need for is_black)
+	BOARD: ; Upper half - square color, Lower half - is_black << 3 | piece type (7 is RESERVED, 0 means no piece, no need for is_black)
 		db 0Ch, 1Ah, 0Bh, 1Dh, 0Eh, 1Bh, 0Ah, 1Ch	; 8
 		db 19h, 09h, 19h, 09h, 19h, 09h, 19h, 09h	; 7
 		db 00h, 10h, 00h, 10h, 00h, 10h, 00h, 10h	; 6
@@ -412,7 +412,48 @@ proc keyboard_input ; Output: AX = 0: Nothing should be done, AX = 1: Should qui
 	@@should_quit:
 	mov ax, 1
 	ret
+endp
 
+proc move_piece ; Input: AX: From X, BX: From Y, CX: To X, DX: To Y. Cords are from 0 - 7, (0, 0) being black.
+	push dx
+	push cx
+	mov cx, 8
+	sub cx, bx
+	mov dx, cx
+	shl dl, 4
+	mov cx, 8
+	sub cx, ax
+	add dl, cl
+	add dx, offset BOARD
+	mov al, [bx]
+	shl al, 4
+	xor ah, ah
+	shr al, 4
+	pop cx
+	pop dx
+	push ax
+	push bx
+	mov bx, 8
+	sub bx, dx
+	mov ax, bx
+	shl al, 4
+	mov bx, 8
+	sub bx, cx
+	add al, cl
+	add ax, offset BOARD
+	mov 
+
+	mov ax, bh
+	shl al, 4
+	add al, bl
+	add ax, offset BOARD
+	mov bx, ax
+	mov cx, [bx]
+	shr cx, 4
+	shl cx, 4
+	pop bx
+	pop ax
+	ret
 endp
 
 proc main_game_loop
@@ -447,6 +488,10 @@ start:
 	mov ah, 05h
 	mov al, 0
 	int 10h
+	
+	mov ax, 0
+	mov bx, 1
+	call move_piece
 	
 	; Test draw square function:
 	mov dx, 0
