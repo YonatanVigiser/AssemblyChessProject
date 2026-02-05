@@ -155,8 +155,13 @@ DATASEG
 
 	COLOR db 0 ; 0 - White, 1 - Black
 
-	SELECTED_NUMBER db 0
-	SELECTED_LETTER db 0
+	SELECTED_NUMBER db -1
+	SELECTED_LETTER db -1
+	
+	SELECTED_START_NUMBER db -1
+	SELECTED_START_LETTER db -1
+	SELECTED_TARGET_NUMBER db -1
+	SELECTED_TARGET_LETTER db -1
 	
 	BOARD: ; Upper half - square color, Lower half - is_black << 3 | piece type (7 is RESERVED, 0 means no piece, no need for is_black)
 		db 0Ch, 1Ah, 0Bh, 1Dh, 0Eh, 1Bh, 0Ah, 1Ch	; 8
@@ -382,6 +387,7 @@ proc test_and_apply_input_letters ; Input: AX: keyboard input, Output: AX: Is su
 endp
 
 proc keyboard_input ; Output: AX = 0: Nothing should be done, AX = 1: Should quit mainloop
+	; Get keyboard input syscall
 	mov ah, 0
 	int 16h
 	; Exit if needed
@@ -402,10 +408,12 @@ proc keyboard_input ; Output: AX = 0: Nothing should be done, AX = 1: Should qui
 	call test_and_apply_input_letters
 	test ax, ax
 	je @@exit
-	; Nothing meaningful - clear selected:
-	xor ax, ax
-	mov [offset SELECTED_NUMBER], al
-	mov [offset SELECTED_LETTER], al
+	; Nothing meaningful - clear selected targets and starts:
+	mov al, -1
+	mov [offset SELECTED_START_LETTER], al
+	mov [offset SELECTED_START_NUMBER], al
+	mov [offset SELECTED_TARGET_LETTER], al
+	mov [offset SELECTED_TARGET_LETTER], al
 	@@exit:
 	xor ax, ax
 	ret
@@ -451,27 +459,31 @@ proc move_piece ; Input: AX: From X, BX: From Y, CX: To X, DX: To Y. Cords are f
 	shr cl, 4
 	shl cl, 4
 	or cl, al
-	;mov cl, 1Dh
 	mov [bx], cl
 	ret
 endp
 
+proc action_selector ; Selects what should be done, and update things. AX = 0 means nothing, AX = 1 means make_move, AX
+
+endp
+
+proc make_move ; Inputs: None, Outputs: CF set if error. Moves a piece according to selected number and letter, if possible
+endp
+
 proc main_game_loop
-	pusha
 	game_loop:
 		; Set active page to player - if rotate enabled
-		mov ax, [offset ROTATE_ENABLE]
-		test ax, ax
+		;mov ax, [offset ROTATE_ENABLE]
+		;test ax, ax
+		;mov ah, 05h
+		;mov al, [offset COLOR]
+		;int 10h
 		call keyboard_input
-		mov ah, 05h
-		mov al, [offset COLOR]
-		int 10h
-		call keyboard_input
+		call make_move
 		cmp ax, 1
 		je exit_mainloop
 		jmp game_loop
 	exit_mainloop:
-	popa
 	ret
 endp
 
@@ -489,9 +501,13 @@ start:
 	mov al, 0
 	int 10h
 		
-	; Test draw square function:
+	; Draw inital board:
 	mov dx, 0
 	mov di, 0
+	call draw_board
+	
+	mov dx, -1
+	mov di, 1
 	call draw_board
 	
 	call main_game_loop
