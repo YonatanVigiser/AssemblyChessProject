@@ -415,44 +415,44 @@ proc keyboard_input ; Output: AX = 0: Nothing should be done, AX = 1: Should qui
 endp
 
 proc move_piece ; Input: AX: From X, BX: From Y, CX: To X, DX: To Y. Cords are from 0 - 7, (0, 0) being black.
+	; Save regs
 	push dx
 	push cx
+	; Calculate cords
 	mov cx, 8
 	sub cx, bx
+	sub cx, 1
 	mov dx, cx
-	shl dl, 4
-	mov cx, 8
-	sub cx, ax
-	add dl, cl
+	shl dl, 3
+	add dl, al
 	add dx, offset BOARD
+	; Get piece info (low 4 bits)
+	mov bx, dx
 	mov al, [bx]
 	shl al, 4
 	xor ah, ah
 	shr al, 4
+	; Restore & save regs 
 	pop cx
 	pop dx
 	push ax
-	push bx
+	; Calculate cords
 	mov bx, 8
 	sub bx, dx
+	sub bx, 1
 	mov ax, bx
-	shl al, 4
-	mov bx, 8
-	sub bx, cx
+	shl al, 3
 	add al, cl
 	add ax, offset BOARD
-	mov 
-
-	mov ax, bh
-	shl al, 4
-	add al, bl
-	add ax, offset BOARD
 	mov bx, ax
-	mov cx, [bx]
-	shr cx, 4
-	shl cx, 4
-	pop bx
+	; Get the piece info at destination (high 4 bits), and or it with the previous
 	pop ax
+	mov cl, [bx]
+	shr cl, 4
+	shl cl, 4
+	or cl, al
+	;mov cl, 1Dh
+	mov [bx], cl
 	ret
 endp
 
@@ -462,7 +462,7 @@ proc main_game_loop
 		; Set active page to player - if rotate enabled
 		mov ax, [offset ROTATE_ENABLE]
 		test ax, ax
-		jz keyboard_input
+		call keyboard_input
 		mov ah, 05h
 		mov al, [offset COLOR]
 		int 10h
@@ -488,11 +488,7 @@ start:
 	mov ah, 05h
 	mov al, 0
 	int 10h
-	
-	mov ax, 0
-	mov bx, 1
-	call move_piece
-	
+		
 	; Test draw square function:
 	mov dx, 0
 	mov di, 0
