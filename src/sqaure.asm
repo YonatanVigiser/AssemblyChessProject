@@ -6,6 +6,7 @@ LOCALS @@
 
 ; Includes 
 INCLUDE piece_type.inc
+INCLUDE square_color.inc
 
 ; Contansts
 BOARD_DRAWING_START_X EQU 50
@@ -163,13 +164,6 @@ DATASEG
 		db 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
 		db 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
 
-	COLOR_MAP:
-		db 0  ; Either brown or light gray - Should'nt be used
-		db 0  ; Black
-		db 0  ; Special
-		db 9  ; Light Blue
-		db 12 ; Light red
-
   ; Local vars:
 	DRAW_SQUARE_ENTER_X dw 0
 	DRAW_SQUARE_ENTER_Y dw 0
@@ -228,11 +222,18 @@ proc draw_square ; AX: X: 0-7, BX: 0-7, DI: Page, SI: Square
         ; Switch based on highlight / square color
         and ax, MASK Square.color
         shr ax, Square.color
-        jmp @@bios_call
+
+        @@highlight:
+          mov al, HIGHLIGHT_COLOR
+          jmp @@bios_call
+        @@dark_empty:
+          mov al, DARK_SQUARE_COLOR
+          jmp @@bios_call
+        @@light_empty:
+          mov al, LIGHT_SQUARE_COLOR
+          jmp @@bios_call
       @@outline_pixel:
-        mov bx, offset COLOR_MAP
-        add bl, al
-        mov al, [bx]
+        mov al, PIECE_OUTLINE_COLOR
         jmp @@bios_call
       @@piece_pixel:
         mov bx, offset PIECES_COLORS
@@ -241,6 +242,9 @@ proc draw_square ; AX: X: 0-7, BX: 0-7, DI: Page, SI: Square
         shr ax, 3
         add bx, ax
         mov al, [bx]
+        @@black_piece:
+
+        @@white_piece:
 			@@bios_call:
 			mov bx, di ; Page number
 			shl bx, 8  ; Shift to BH
