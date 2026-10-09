@@ -6,20 +6,12 @@ LOCALS @@
 
 DATASEG
 	; Constants:
-	
 	PIECES_COLORS db 15, 8
 
 	; Game data:
-
 	COLOR db 0 ; 0 - White, 1 - Black
 
-	SELECTED_NUMBER db 0
-	SELECTED_LETTER db 0
-	
-	
 	; Settings:
-
-	ROTATE_ENABLE db 1 ; Should rotate board
 	
 CODESEG
 

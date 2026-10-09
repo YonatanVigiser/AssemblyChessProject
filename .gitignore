@@ -1,3 +1,2 @@
-*.obj
-*.exe
-*.map
+build/
+BUILD.LOG

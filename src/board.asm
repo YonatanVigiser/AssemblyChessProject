@@ -1,11 +1,12 @@
 IDEAL
+MODEL SMALL
 p186
 LOCALS @@
 
 INCLUDE sqaure.asm
 
 DATASEG
-	BOARD: // Represent Square record
+	BOARD ; Represent Square record
 		db 0Ch, 1Ah, 0Bh, 1Dh, 0Eh, 1Bh, 0Ah, 1Ch	; 8
 		db 19h, 09h, 19h, 09h, 19h, 09h, 19h, 09h	; 7
 		db 00h, 10h, 00h, 10h, 00h, 10h, 00h, 10h	; 6
@@ -56,3 +57,5 @@ proc draw_board ; DX: Direction (0: White side up, 1: Black side up), DI: page
 	popa
 	ret
 endp
+
+END
