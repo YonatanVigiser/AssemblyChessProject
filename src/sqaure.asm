@@ -1,6 +1,4 @@
 IDEAL
-MODEL SMALL
-STACK 1000h
 p186
 LOCALS @@
 
@@ -174,7 +172,7 @@ Piece RECORD color:1, type:PIECES_TYPE_BITS
 
 Square RECORD color:1, highlighted:1, piece:WIDTH Piece
 
-proc draw_square ; AX: X: 0-7, BX: 0-7, DI: Page, SI: Square
+proc draw_square ; AX: X: 0-7, BX: 0-7, SI: Square, DI: Page
 	pusha
   ; Each square is 16 bits, so multiply cords by 16
   shl ax, 4
