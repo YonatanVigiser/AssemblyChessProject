@@ -17,7 +17,6 @@ DATASEG
   COLOR_LUT db 0, db OUTLINE_COLOR, db 0, db HIGHLIGHT_COLOR
 CODESEG
 
-Piece RECORD color:1, type:PIECES_TYPE_BITS
 Square RECORD color:1, highlighted:1, piece:WIDTH Piece
 
 ; Draws one board square
@@ -31,16 +30,21 @@ proc draw_square
 	pusha
   cld
 
-  ; DI = Screen starting offset
+  ; DI = Screen starting offset, ES: Screen Segment
   shl ax, 4
   shl bx, 4
 
   mul bx, 16 * SCREEN_WIDTH
+  add di, ax
+  add di, bx
+  add di, BOARD_START_DRAWING_X
+  add di, BOARD_START_DRAWING_Y
 
   mov ax, VIDEO_SEQ
   mov es, ax
 
   ; Update the COLOR_LUT based on the sqaure color and piece color
+
   popa
   ret
 endp

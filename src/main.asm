@@ -4,15 +4,10 @@ STACK 1000h
 p186
 LOCALS @@
 
+include screen.inc
+
 DATASEG
-	; Constants:
-	PIECES_COLORS db 15, 8
 
-	; Game data:
-	COLOR db 0 ; 0 - White, 1 - Black
-
-	; Settings:
-	
 CODESEG
 
 proc test_and_apply_input_numbers ; Input: AX: keyboard input, Output: AX: Is successfull
@@ -106,7 +101,7 @@ start:
 	
 	; Set video mode
 	mov ah, 0
-	mov al, 0Dh ; VGA graphics mode, 16 colors, 320x200, 8 pages
+	mov al, VIDEO_MODE
 	int 10h
 	
 	; Set active page to 0
