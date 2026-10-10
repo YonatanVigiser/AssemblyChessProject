@@ -1,4 +1,4 @@
-#!/bin/sh
+  #!/bin/sh
 # run.sh - launch DOSBox Staging with the current directory mounted as C:\
 #          and run COMPILE.BAT (assemble src/*.asm, link, run).
 #
