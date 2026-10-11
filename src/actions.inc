@@ -1,0 +1,7 @@
+; ActionType enum
+EXIT_ACTION EQU 0
+SELECT_SQUARE_ACTION EQU 1
+SELECT_PROMOTION_PIECE_ACTION EQU 2
+UNDO_ACTION EQU 3
+
+RECORD Action acType:2, acData:6 ; Should be stored as a word

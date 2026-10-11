@@ -1,3 +1,4 @@
+; PieceType enum
 EMPTY EQU 0
 PAWN EQU 1
 KNIGHT EQU 2
@@ -5,7 +6,6 @@ BISHOP EQU 3
 ROOK EQU 4
 QUEEN EQU 5
 KING EQU 6
-PIECES_TYPE_BITS EQU 3
 
-RECORD Piece pcColor:1, pcType:PIECES_TYPE_BITS
-RECORD Square sqHighlight:1, sqColor:1, sqPiece:WIDTH Piece
+RECORD Piece pcColor:1, pcType:3
+RECORD Square sqSelected:1, sqHighlight:1, sqColor:1, sqPiece:WIDTH Piece
