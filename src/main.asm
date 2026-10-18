@@ -6,26 +6,50 @@ LOCALS @@
 
 include "screen.inc"
 include "pieces.inc"
+include "actions.inc"
 
 DATASEG
 
 CODESEG
 extrn draw_board:proc
+extrn poll_next_action:proc
+extrn board_select:proc
 
 ; ATTENTION: As a general role of thumb, calling a proc might NOT save the flags.
 
 mainloop:
+  call poll_next_action
+  test ax, ax
+  jz next
+  mov bx, ax
+  and bx, MASK acType
+  shr bx, acType
+  cmp bx, SELECT_SQUARE_ACTION
+  jne next
+  mov dx, 1
+  and ax, MASK acData
+  shr ax, acData
+  mov bx, ax
+  and ax, 00000111b
+  and bx, 00111000b
+  call board_select
+	call draw_board
+next:
   jmp mainloop
 
 start:
-	mov 	ax, @data
-	mov 	ds, ax
+	mov ax, @data
+	mov ds, ax
 	
 	; Set video mode
 	mov ah, 0
 	mov al, VIDEO_MODE
   int 10h
   
+  ; Init the mouse
+  mov ax, 0
+  int 33h
+
 	call draw_board
 
   jmp mainloop

@@ -18,9 +18,11 @@ DATASEG
 		;   A  	  B     C     D     E     F     G     H
 
 CODESEG
-extrn draw_square:proc
 
-public draw_board, board_place_piece, board_get_piece, board_highlight
+extrn draw_square:proc
+extrn board_screen_draw_offset:proc
+
+public draw_board, board_place_piece, board_get_piece, board_highlight, board_select
 
 ; Draws the board
 ; Input: Nothing
@@ -28,22 +30,23 @@ public draw_board, board_place_piece, board_get_piece, board_highlight
 proc draw_board
   pusha
   xor di, di ; DI = board index (0-63)
-  xor dx, dx ; DX = row
+  xor bx, bx ; BX = row
 @@row:
-  xor cx, cx ; CX = column
+  xor ax, ax ; AX = column
 @@col:
-  mov al, [Board + di]
-  xor ah, ah
-  mov si, ax ; SI = Square record
-  mov ax, cx ; AX = column
-  mov bx, dx ; BX = row
+  mov dl, [Board + di]
+  xor dh, dh
+  mov si, dx ; SI = Square record
+  push di
+  call board_screen_draw_offset
   call draw_square
+  pop di
   inc di
-  inc cx
-  cmp cx, 8
+  inc ax
+  cmp ax, 8
   jb @@col
-  inc dx
-  cmp dx, 8
+  inc bx
+  cmp bx, 8
   jb @@row
   popa
   ret
@@ -115,6 +118,30 @@ proc board_highlight
   add bx, ax
   mov al, [Board + bx]
   shl dl, sqHighlight
+  or al, dl
+  mov [Board + bx], al
+
+  pop ax
+  pop bx
+  pop dx
+  ret
+endp
+
+; Sets the Select flag of a square
+; Input:
+;   AX = X (0-7)
+;   BX = Y (0-7)
+;   DX = Select (boolean)
+; Output: Nothing
+proc board_select
+  push dx
+  push bx
+  push ax
+
+  shl bx, 3
+  add bx, ax
+  mov al, [Board + bx]
+  shl dl, sqSelect
   or al, dl
   mov [Board + bx], al
 

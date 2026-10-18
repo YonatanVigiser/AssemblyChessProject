@@ -8,4 +8,4 @@ QUEEN EQU 5
 KING EQU 6
 
 RECORD Piece pcColor:1, pcType:3
-RECORD Square sqSelected:1, sqHighlight:1, sqColor:1, sqPiece:WIDTH Piece
+RECORD Square sqSelect:1, sqHighlight:1, sqColor:1, sqPiece:WIDTH Piece

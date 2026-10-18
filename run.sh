@@ -99,11 +99,11 @@ done
 
 if [ -n "${VNC_PASSWORD:-}" ]; then
     x11vnc -display ":$VNC_DISPLAY" -rfbport "$VNC_PORT" -passwd "$VNC_PASSWORD" \
-           -forever -shared -quiet >/dev/null 2>&1 &
+           -forever -shared -noshm -quiet > build/x11vnc.log &
 else
     echo "run.sh: WARNING: VNC has no password (set VNC_PASSWORD)" >&2
     x11vnc -display ":$VNC_DISPLAY" -rfbport "$VNC_PORT" -nopw \
-           -forever -shared -quiet >/dev/null 2>&1 &
+           -forever -shared -noshm -quiet > build/x11vnc.log &
 fi
 VNC_PID=$!
 
