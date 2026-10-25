@@ -4,6 +4,7 @@ p186
 LOCALS @@
 
 include "screen.inc"
+include "actions.inc"
 
 DATASEG
 CODESEG
@@ -49,17 +50,18 @@ endp
 proc board_xy_from_pixel
   push ax
   push bx
-  clc
 	sub ax, BOARD_DRAWING_START_X
-	jo @@out_of_board
-	cmp ax, BOARD_DRAWING_START_X + 16 * SQUARE_SIZE * 8
-	jge @@out_of_board
+	jb @@out_of_board
+	cmp ax, SQUARE_SIZE * 8
+	jae @@out_of_board
 	sub bx, BOARD_DRAWING_START_Y
-	jo @@out_of_board
-	cmp bx, BOARD_DRAWING_START_Y + 16 * SQUARE_SIZE * 8
-	jge @@out_of_board
+	jb @@out_of_board
+	cmp bx, SQUARE_SIZE * 8
+	jae @@out_of_board
 	shr ax, 4
 	shr bx, 4
+  add sp, 4 ; drop saved AX/BX
+  clc
 	ret
 @@out_of_board:
   stc
@@ -73,22 +75,28 @@ endp
 ;   AX = Pixel X
 ;   BX = Pixel Y
 ; Output:
-;   AX = Menu entry
+;   AX = Menu entry (Or previous if fail)
+;   BX = Previous
 ;   CF = Out of range
 proc menu_entry_from_pixel
-  clc
+  push ax
+  push bx
 	sub ax, MENU_DRAWING_START_X
-	jo @@out_of_menu
-	cmp ax, MENU_DRAWING_START_X + 16 * SQUARE_SIZE * 8
-	jge @@out_of_menu
+	jb @@out_of_menu
+	cmp ax, MENU_SQUARE_SIZE
+	jae @@out_of_menu
 	sub bx, MENU_DRAWING_START_Y
-	jo @@out_of_menu
-	cmp bx, MENU_DRAWING_START_Y + 16 * SQUARE_SIZE * 8
-	jge @@out_of_menu
+	jb @@out_of_menu
+	cmp bx, MENU_ENTRY_COUNT * MENU_SQUARE_SIZE
+	jae @@out_of_menu
 	shr bx, 4
   mov ax, bx ; Entry is determined by the Y cord
+  add sp, 4 ; drop saved AX/BX 
+  clc
 	ret
 @@out_of_menu:
+  pop bx
+  pop ax
   stc
   ret
 endp

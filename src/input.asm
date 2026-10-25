@@ -8,7 +8,7 @@ include "actions.inc"
 DATASEG
     KEYBOARD_PREV_X_CORD db 0FFh
 
-    MENU_SCANDOES_LUT db 22h, 2Dh, 3Ch, 43h, 44h, 42h, 4Bh
+    MENU_SCANCODES_LUT db 22h, 2Dh, 3Ch, 43h, 44h, 42h, 4Bh
 CODESEG
 
 extrn board_xy_from_pixel:proc
@@ -34,43 +34,51 @@ proc poll_next_action
   ; Clear the next key in buffer
   mov ah, 0
   int 16h
-@@convert_ascii_to_square_key:
-  ; Digit (1 - 8)
-  sub al, 31h
-  cmp al, 8
-  jb @@select_square_key
+@@select_square_key:
+@@test_first_square_key:
   ; Upper case letter (A - H)
-  sub al, 10h
+  sub al, 41h
   cmp al, 8
-  jb @@select_square_key
+  jb @@select_first_square_key
   ; Lower case letter (a - h)
   sub al, 20h
   cmp al, 8
-  jb @@select_square_key
+  jb @@select_first_square_key
+  ; Test second square key
+  mov bl, [KEYBOARD_PREV_X_CORD]
+  cmp bl, 0FFh
+  jne @@test_second_square_key
+  jmp @@convert_scancode_to_menu_entry
+@@test_second_square_key:
+  ; Digit (1 - 8)
+  add al, 30h
+  cmp al, 8
+  jb @@select_second_square_key
+  jmp @@convert_scancode_to_menu_entry
+@@select_first_square_key:
+  mov [KEYBOARD_PREV_X_CORD], al
+  jmp @@no_action
+@@select_second_square_key:
+  xor al, 7 ; flip Y
+  shl al, 3
+  or al, bl
+  xor ah, ah
+  or ax, (SELECT_SQUARE_ACTION SHL acType)
+  mov [KEYBOARD_PREV_X_CORD], 0FFh
+  jmp @@exit
 @@convert_scancode_to_menu_entry:
+  mov [KEYBOARD_PREV_X_CORD], 0FFh
   cld
   mov bx, ds
   mov es, bx
-  mov di, offset MENU_SCANDOES_LUT
+  mov di, offset MENU_SCANCODES_LUT
   mov cx, MENU_ENTRY_COUNT
+  mov al, ah ; To compare the scancode
   repne scasb
   jne @@mouse
   mov ax, MENU_ENTRY_COUNT - 1
   sub ax, cx
   or ax, (SELECT_MENU_ACTION SHL acType)
-  jmp @@exit
-@@select_square_key:
-  mov bl, [KEYBOARD_PREV_X_CORD]
-  cmp bl, 0FFh
-  jne @@second_select_square_key
-  mov [KEYBOARD_PREV_X_CORD], al
-  jmp @@no_action
-@@second_select_square_key:
-  shl bl, 3
-  or bl, ah
-  xor ax, ax
-  mov al, bl
-  or ax, (SELECT_SQUARE_ACTION SHL acType)
   jmp @@exit
 @@mouse:
   mov ax, 5 ; get button press info
@@ -80,6 +88,7 @@ proc poll_next_action
   jz @@no_action ; no new press
   mov [KEYBOARD_PREV_X_CORD], 0FFh
   mov ax, cx
+  shr ax, 1 ; Divide X cord by 2 - in 13h grpahics mode the returned pixel is 0-639 instead of 0-319
   mov bx, dx
 @@mouse_square_selection:
   call board_xy_from_pixel
@@ -90,7 +99,7 @@ proc poll_next_action
   jmp @@exit
 @@mouse_menu_selection:
   call menu_entry_from_pixel
-  jc @@exit
+  jc @@no_action
   or ax, (SELECT_MENU_ACTION SHL acType)
   jmp @@exit
 @@no_action:
