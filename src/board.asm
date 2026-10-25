@@ -21,6 +21,8 @@ CODESEG
 
 extrn draw_square:proc
 extrn board_screen_draw_offset:proc
+extrn hide_mouse:proc
+extrn show_mouse:proc
 
 public draw_board, board_place_piece, board_get_piece, board_highlight, board_select
 
@@ -29,6 +31,7 @@ public draw_board, board_place_piece, board_get_piece, board_highlight, board_se
 ; Output: Nothing
 proc draw_board
   pusha
+  call hide_mouse
   xor di, di ; DI = board index (0-63)
   xor bx, bx ; BX = row
 @@row:
@@ -48,6 +51,7 @@ proc draw_board
   inc bx
   cmp bx, 8
   jb @@row
+  call show_mouse 
   popa
   ret
 endp

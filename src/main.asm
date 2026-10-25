@@ -14,7 +14,6 @@ CODESEG
 extrn draw_board:proc
 extrn poll_next_action:proc
 extrn board_select:proc
-extrn test_mouse:proc
 
 ; ATTENTION: As a general role of thumb, calling a proc might NOT save the flags.
 
@@ -43,8 +42,6 @@ start:
 	mov ax, @data
 	mov ds, ax
 
-  call test_mouse
-
 	; Set video mode
 	mov ah, 0
 	mov al, VIDEO_MODE
@@ -52,6 +49,8 @@ start:
   
   ; Init the mouse
   mov ax, 0
+  int 33h
+  mov ax, 1
   int 33h
 
 	call draw_board

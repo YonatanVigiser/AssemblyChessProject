@@ -9,7 +9,7 @@ include "actions.inc"
 DATASEG
 CODESEG
 
-public board_xy_from_pixel, board_screen_draw_offset, menu_entry_from_pixel
+public board_xy_from_pixel, board_screen_draw_offset, menu_entry_from_pixel, hide_mouse, show_mouse
 
 ; Returns the draw framebuffer offset from board XY
 ; Input:
@@ -100,5 +100,21 @@ proc menu_entry_from_pixel
   stc
   ret
 endp
+
+proc hide_mouse
+    push ax
+    mov ax, 2
+    int 33h
+    pop ax
+    ret
+endp
+
+proc show_mouse
+    push ax
+    mov ax, 1
+    int 33h
+    pop ax
+    ret
+endp show_mouse
 
 END

@@ -1,0 +1,7 @@
+NO_UNPASSANT EQU 0
+EN_PASSANT_LEFT EQU 1
+EN_PASSANT_RIGHT EQU 2
+
+RECORD Move mvEnPassantMove:2, mvEatenPiece:4, mvPiece:4, mvTo:3, mvFrom:3
+
+MOVES_STACK_CAP EQU 512
