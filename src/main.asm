@@ -14,6 +14,7 @@ CODESEG
 extrn draw_board:proc
 extrn poll_next_action:proc
 extrn board_select:proc
+extrn test_mouse:proc
 
 ; ATTENTION: As a general role of thumb, calling a proc might NOT save the flags.
 
@@ -32,6 +33,7 @@ mainloop:
   mov bx, ax
   and ax, 00000111b
   and bx, 00111000b
+  shr bx, 3
   call board_select
 	call draw_board
 next:
@@ -40,7 +42,9 @@ next:
 start:
 	mov ax, @data
 	mov ds, ax
-	
+
+  call test_mouse
+
 	; Set video mode
 	mov ah, 0
 	mov al, VIDEO_MODE
