@@ -7,3 +7,4 @@ include "cords.inc"
 
 RECORD Move mvEnPassantMove:2, mvEatenPiece:WIDTH PIECE, mvPiece:WIDTH PIECE, mvTo:WIDTH BoardCords, mvFrom:WIDTH BoardCords
 
+EMPTY_MOVE EQU 0
