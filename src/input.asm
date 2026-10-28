@@ -8,7 +8,7 @@ include "actions.inc"
 DATASEG
     KEYBOARD_PREV_X_CORD db 0FFh
 
-    MENU_SCANCODES_LUT db 22h, 2Dh, 3Ch, 43h, 44h, 42h, 4Bh
+    MENU_SCANCODES_LUT db 2Dh, 13h, 16h, 15h, 25h, 26h, 18h, 19h // X, R, U, Y, K, L, O, P
 CODESEG
 
 extrn board_xy_from_pixel:proc
