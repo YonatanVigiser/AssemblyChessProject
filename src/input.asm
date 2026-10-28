@@ -4,11 +4,12 @@ p186
 LOCALS @@
 
 include "actions.inc"
+include "cords.inc"
 
 DATASEG
     KEYBOARD_PREV_X_CORD db 0FFh
 
-    MENU_SCANCODES_LUT db 2Dh, 13h, 16h, 15h, 25h, 26h, 18h, 19h // X, R, U, Y, K, L, O, P
+    MENU_SCANCODES_LUT db 2Dh, 13h, 16h, 15h, 25h, 26h, 18h, 19h ; X, R, U, Y, K, L, O, P
 CODESEG
 
 extrn board_xy_from_pixel:proc
@@ -60,7 +61,8 @@ proc poll_next_action
   jmp @@no_action
 @@select_second_square_key:
   xor al, 7 ; flip Y
-  shl al, 3
+  shl al, bcY
+  shl bl, bcX
   or al, bl
   xor ah, ah
   or ax, (SELECT_SQUARE_ACTION SHL acType)

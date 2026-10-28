@@ -9,7 +9,7 @@ DATASEG
     WHITE_TURN db 1
     MOVE_STACK_INDEX db 0
 
-    ;MOVE_STACK_DATA db 0 dup(MOVES_STACK_CAP)
+    MOVE_STACK_DATA db 512 dup(0)
 CODESEG
 
 proc undo_move

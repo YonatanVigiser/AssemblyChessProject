@@ -1,1 +1,1 @@
-RECORD BoardCords bY:3, bX:3
+RECORD BoardCords bcY:3, bcX:3

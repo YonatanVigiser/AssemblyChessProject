@@ -58,47 +58,32 @@ endp
 
 ; Place a piece on the board
 ; Input:
-;   AX = X (0-7)
-;   BX = Y (0-7)
-;   SI = Piece Record
+;   AX = Piece Record
+;   BX = BoardCords
 ; Output: Nothing
 proc board_place_piece
-  push di
-  push ax
-  push bx
-
-  ; DI = board offset
-  mov di, ax
-  shl bx, 3
-  add di, bx
+  push dx
   
-  ; BL = Square Record
-  mov bx, si
-  and bx, MASK sqPiece
-  mov al, [Board + di]
-  and al, MASK sqColor
-  or bl, al
+  and ax, MASK sqPiece
+  mov dl, [Board + bx]
+  and dl, MASK sqColor
+  or al, dl
   
   ; Write
-  mov [Board + di], bl
+  mov [Board + bx], al
 
-  pop bx
-  pop ax
-  pop di
+  pop dx
   ret
 endp
 
 ; Returns the Piece Record from the board
 ; Input:
-;   AX = X (0-7)
-;   BX = Y (0-7)
+;   BX = BoardCords
 ; Output:
 ;   AL = Piece Record
 proc board_get_piece
   push bx
 
-  shl bx, 3
-  add bx, ax
   mov al, [Board + bx]
   and al, MASK sqPiece
   shr al, sqPiece
@@ -109,48 +94,38 @@ endp
 
 ; Sets the Highlight flag of a square
 ; Input:
-;   AX = X (0-7)
-;   BX = Y (0-7)
-;   DX = Highlight (boolean)
+;   AX = Highlight (boolean)
+;   BX = BoardCords
 ; Output: Nothing
 proc board_highlight
-  push dx
-  push bx
   push ax
+  push dx
 
-  shl bx, 3
-  add bx, ax
-  mov al, [Board + bx]
-  shl dl, sqHighlight
+  mov dl, [Board + bx]
+  and al, 1
+  shl al, sqHighlight
   or al, dl
   mov [Board + bx], al
 
   pop ax
-  pop bx
   pop dx
   ret
 endp
 
 ; Sets the Select flag of a square
 ; Input:
-;   AX = X (0-7)
-;   BX = Y (0-7)
-;   DX = Select (boolean)
+;   AX = Select (boolean)
+;   BX = BoardCords
 ; Output: Nothing
 proc board_select
   push dx
-  push bx
-  push ax
 
-  shl bx, 3
-  add bx, ax
-  mov al, [Board + bx]
-  shl dl, sqSelect
+  mov dl, [Board + bx]
+  and al, 1
+  shl al, sqSelect
   or al, dl
   mov [Board + bx], al
 
-  pop ax
-  pop bx
   pop dx
   ret
 endp

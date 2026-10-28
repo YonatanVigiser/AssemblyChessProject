@@ -22,17 +22,13 @@ mainloop:
   test ax, ax
   jz next
   mov bx, ax
-  and bx, MASK acType
-  shr bx, acType
-  cmp bx, SELECT_SQUARE_ACTION
+  and ax, MASK acType
+  shr ax, acType
+  cmp ax, SELECT_SQUARE_ACTION
   jne next
+  and bx, MASK acData
+  shr bx, acData
   mov dx, 1
-  and ax, MASK acData
-  shr ax, acData
-  mov bx, ax
-  and ax, 00000111b
-  and bx, 00111000b
-  shr bx, 3
   call board_select
 	call draw_board
 next:
