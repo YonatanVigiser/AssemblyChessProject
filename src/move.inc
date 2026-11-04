@@ -5,6 +5,14 @@ EN_PASSANT_RIGHT EQU 2
 include "pieces.inc"
 include "cords.inc"
 
-RECORD Move mvEnPassantMove:2, mvEatenPiece:WIDTH PIECE, mvPiece:WIDTH PIECE, mvTo:WIDTH BoardCords, mvFrom:WIDTH BoardCords
+RECORD MOVE_FLAGS mfEnPassant:2, mfPromote:3, mfCastleKing:1, mfCastleQueen:1
+
+STRUC Move
+  mFrom  db ? ; BoardCords record
+  mTo    db ? ; BoardCords record
+  mPiece db ? ; PIECE record
+  mEaten db ? ; PIECE record
+  mFlags db ? ; Flags record
+ENDS Move
 
 EMPTY_MOVE EQU 0

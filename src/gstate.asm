@@ -8,12 +8,23 @@ include "move.inc"
 extrn board_place_piece:proc
 
 DATASEG
+
+public WHITE_TURN, CAN_EN_PASSANT, KING_MOVED, KING_ROOK_MOVED, QUEEN_ROOK_MOVED
+
     WHITE_TURN db 1
+
+    CAN_EN_PASSANT db 0
+
+    KING_MOVED db 0, 0
+    KING_ROOK_MOVED db 0, 0
+    QUEEN_ROOK_MOVED db 0, 0
+
     MOVE_STACK_INDEX dw 0
     UNDO_COUNT dw 0
-
     MOVE_STACK_DATA db 512 dup(0)
 CODESEG
+
+public state_undo_move, state_redo_move, state_flip_turn
 
 ; Undo a move by poping it from the stack and returning the last move
 ; Input: Nothing
@@ -62,6 +73,18 @@ proc state_redo_move
     mov ax, EMPTY_MOVE
     pop bx
     ret
+endp
+
+; Flips the turn count
+; Input: Nothing
+; Output: Nothing
+proc state_flip_turn
+  push ax
+  mov ax, [WHITE_TURN]
+  xor ax, 1
+  mov [WHITE_TURN], ax
+  pop ax
+  ret
 endp
 
 
