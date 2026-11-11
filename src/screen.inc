@@ -11,3 +11,6 @@ BOARD_DRAWING_START_Y EQU 36
 
 MENU_DRAWING_START_X EQU 16
 MENU_DRAWING_START_Y EQU 16
+
+CODESEG
+global board_xy_from_pixel:proc, board_screen_draw_offset:proc, menu_entry_from_pixel:proc, hide_mouse:proc, show_mouse:proc

@@ -4,6 +4,7 @@ p186
 LOCALS @@
 
 include "pieces.inc"
+include "screen.inc"
 
 DATASEG
 	label BOARD byte ; Represent Square record
@@ -20,9 +21,6 @@ DATASEG
 CODESEG
 
 extrn draw_square:proc
-extrn board_screen_draw_offset:proc
-extrn hide_mouse:proc
-extrn show_mouse:proc
 
 public draw_board, board_place_piece, board_get_piece, board_highlight, board_select
 
@@ -58,7 +56,7 @@ endp
 
 ; Place a piece on the board
 ; Input:
-;   AX = Piece Record
+;   AL = Piece Record
 ;   BX = BoardCords
 ; Output: Nothing
 proc board_place_piece

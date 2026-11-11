@@ -1,0 +1,7 @@
+MAX_HISTORY equ 1024
+
+DATASEG
+global WHITE_TURN:byte, CASTLING_STATE:byte, EN_PASSANT_STATE:byte
+
+CODESEG
+global state_undo_move:proc, state_redo_move:proc, state_flip_turn:proc

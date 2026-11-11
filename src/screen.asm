@@ -9,8 +9,6 @@ include "actions.inc"
 DATASEG
 CODESEG
 
-public board_xy_from_pixel, board_screen_draw_offset, menu_entry_from_pixel, hide_mouse, show_mouse
-
 ; Returns the draw framebuffer offset from board XY
 ; Input:
 ;   AX = X (0-7)
