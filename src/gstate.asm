@@ -5,10 +5,11 @@ LOCALS @@
 
 include "gstate.inc"
 include "move.inc"
-include "board.inc"
-include "piece.inc"
+include "pieces.inc"
 
 extrn board_place_piece:proc
+extrn board_get_piece:proc
+extrn is_move_legal:proc
 
 DATASEG
     WHITE_TURN db 1
@@ -17,61 +18,143 @@ DATASEG
     CASTLING_STATE db 1111b
 
     MOVES_HISTORY_STACK HistEntry MAX_HISTORY dup(<>)
-    MOVES_HISTORY_STACK_TOP dw offset history
-    MOVES_HISTORY_STACK_END dw offset history
+    MOVES_HISTORY_STACK_END dw offset MOVES_HISTORY_STACK + SIZE HistEntry * 16
+    MOVES_HISTORY_STACK_CURRENT dw offset MOVES_HISTORY_STACK
+    MOVES_HISTORY_STACK_REDO_END dw offset MOVES_HISTORY_STACK
 CODESEG
 
 
-; Undo a move by poping it from the stack and returning the last move
+; Undo a move
 ; Input: Nothing
-; Output:
-;   AX = Piece
+; Output: Nothing
 proc state_undo_move
+    push ax
     push bx
+    push dx
+    push si
 
-    mov bx, MOVE_STACK_TOP
-    test [bx], bx
-    jz @@no_undo_move
+    mov si, [MOVES_HISTORY_STACK_CURRENT]
+    cmp si, offset MOVES_HISTORY_STACK
+    je @@no_undo_move
+    
+    ; Flip the turn
+    call state_flip_turn
 
-    mov ax, [bx]
-    dec bx
-    inc [UNDO_COUNT]
-    mov [MOVE_STACK_INDEX], bx
+    sub si, SIZE HistEntry
+    mov [MOVES_HISTORY_STACK_CURRENT], si
 
+    ; Replace the piece at the from
+    mov bx, [(HistEntry PTR si).heMove]
+    and bx, MASK mvFrom
+    shr bx, mvFrom
+    mov al, [(HistEntry PTR si).hePiece]
+    call board_place_piece
+
+    ; Replace the piece at the to
+    mov bx, [(HistEntry PTR si).heMove]
+    and bx, MASK mvTo
+    shr bx, mvTo
+    mov dx, bx ; Save the to cords
+    mov al, [(HistEntry PTR si).heEaten]
+    call board_place_piece
+
+    ; Get the move flags
+    mov bx, [(HistEntry PTR si).heMove]
+    and bx, MASK mvFlags
+    shr bx, mvFlags
+
+@@en_passant:
+    cmp bx, EN_PASSANT
+    jne @@castle_queen
+    mov bx, dx ; Restore the to cords
+    and bx, MASK bcX
+    mov ax, [(HistEntry PTR si).heMove]
+    and ax, MASK mvFrom
+    shr ax, mvFrom
+    and ax, MASK bcY
+    or  bx, ax
+    mov al, [WHITE_TURN]
+    xor al, 1
+    shl al, pcColor
+    or  al, PAWN
+    call board_place_piece
+    jmp @@end_undo_move
+
+@@castle_queen:
+    cmp bx, CASTLE_QUEEN
+    jne @@castle_king
+    mov bx, RELATIVE_QUEEN_ROOK_CORDS
+    call relative_cords
+    mov ax, [WHITE_TURN]
+    shl ax, pcColor
+    or ax, ROOK
+    call board_place_piece
+    mov bx, RELATIVE_QUEEN_ROOK_CASTLE_CORDS
+    call relative_cords
+    mov ax, EMPTY_PIECE
+    call board_place_piece
+    jmp @@end_undo_move
+
+@@castle_king:
+    cmp bx, CASTLE_KING
+    jne @@end_undo_move
+    mov bx, RELATIVE_KING_ROOK_CORDS
+    call relative_cords
+    mov ax, [WHITE_TURN]
+    shl ax, pcColor
+    or ax, ROOK
+    call board_place_piece
+    mov bx, RELATIVE_KING_ROOK_CASTLE_CORDS
+    call relative_cords
+    mov ax, EMPTY_PIECE
+    call board_place_piece
+
+@@end_undo_move:
+    ; Re-apply the move history flags
+    mov al, [(HistEntry PTR si).heCastlingBefore]
+    mov [CASTLING_STATE], al
+
+    mov al, [(HistEntry PTR si).heEPBefore]
+    mov [EN_PASSANT_STATE], al
+
+    pop si
+    pop dx
     pop bx
+    pop ax
     ret
 @@no_undo_move:
-    mov ax, EMPTY_MOVE
+    pop si
+    pop dx
     pop bx
+    pop ax
     ret
 endp
 
-; Redo a move by poping it from the stack and returning the last move
+; Redo a move
 ; Input: Nothing
-; Output:
-;   AX = Piece
+; Output: Nothing
 proc state_redo_move
+    push ax
     push bx
 
-    mov ax, [UNDO_COUNT]
-    test ax, ax
-    jz @@no_redo_move
+    mov bx, [MOVES_HISTORY_STACK_CURRENT]
+    cmp bx, [MOVES_HISTORY_STACK_REDO_END]
+    je @@no_redo_move
 
-    mov bx, [MOVE_STACK_INDEX]
-    inc bx
-    mov ax, [bx]
-    dec [UNDO_COUNT]
-    mov [MOVE_STACK_INDEX], bx
+    mov ax, [(HistEntry PTR bx).heMove]
+    call apply_move
 
     pop bx
+    pop ax
     ret
 @@no_redo_move:
-    mov ax, EMPTY_MOVE
     pop bx
+    pop ax
     ret
 endp
 
-; Applies the given Move to the current state & push it to the move history stack
+; Applies the given Move to the current state & push it to the move history stack. Does NOT update redo stack ptr,
+; those it contains shared redo + new moves logic and is NOT intended for new moves usage!
 ; Input:
 ;   AX = Move
 ; Output: Nothing
@@ -82,7 +165,7 @@ proc apply_move
   mov dx, ax
 
   ; DI = HistEntry
-  mov di, [MOVES_HISTORY_STACK_TOP]
+  mov di, [MOVES_HISTORY_STACK_CURRENT]
 
   ; Save the Move at the HistEntry
   mov [(HistEntry PTR di).heMove], dx
@@ -97,7 +180,7 @@ proc apply_move
   mov [(HistEntry PTR di).hePiece], al
 
   ; Get the piece at to
-  push bx ; Save the from cords
+  mov si, bx ; Save the from cords
   mov bx, dx
   and bx, MASK mvTo
   shr bx, mvTo
@@ -107,21 +190,89 @@ proc apply_move
   mov [(HistEntry PTR di).heEaten], al
 
   ; Place the piece on the new board position
+  mov al, [(HistEntry PTR di).hePiece] ; Load the moved piece
   call board_place_piece
-
+  
   ; Set the prev position to empty piece
-  pop ax ; Restore prev BoardCords
-  push bx ; Store the to cords for later
+  mov ax, si ; Restore prev BoardCords
+  mov cx, bx ; Store the to cords for later
   mov bx, ax
   mov ax, EMPTY_PIECE
   call board_place_piece
 
   ; Custom behaviour
+
+  ; Check if a rook is eaten or moved, or if the king is moved, in order to update the castle state if needed
+@@king_rook_moved:
+  mov bx, RELATIVE_KING_ROOK_CORDS
+  call relative_cords
+  cmp si, bx
+  jne @@queen_rook_moved
+  mov cl, [WHITE_TURN]
+  mov bl, 10b
+  shl bl, cl
+  not bl
+  and [CASTLING_STATE], bl
+  jmp @@save_current_state
+
+@@queen_rook_moved:
+  mov bx, RELATIVE_QUEEN_ROOK_CORDS
+  call relative_cords
+  cmp si, bx
+  jne @@king_moved
+  mov cl, [WHITE_TURN]
+  mov bl, 01b
+  shl bl, cl
+  not bl
+  and [CASTLING_STATE], bl
+  jmp @@save_current_state
+
+@@king_moved:
+  mov bx, RELATIVE_KING_CORDS
+  call relative_cords
+  cmp si, bx
+  jne @@king_rook_eaten
+  mov cl, [WHITE_TURN]
+  mov bl, 11b
+  shl bl, cl
+  not bl
+  and [CASTLING_STATE], bl
+  jmp @@save_current_state
+
+@@king_rook_eaten:
+  call state_flip_turn ; Flips the turn for the current tests
+  mov bx, RELATIVE_KING_ROOK_CORDS
+  call relative_cords
+  cmp cx, bx
+  jne @@save_current_state
+  mov cl, [WHITE_TURN]
+  mov bl, 10b
+  shl bl, cl
+  not bl
+  and [CASTLING_STATE], bl
+
+@@queen_rook_eaten:
+  mov bx, RELATIVE_QUEEN_ROOK_CORDS
+  call relative_cords
+  cmp cx, bx
+  jne @@save_current_state
+  mov cl, [WHITE_TURN]
+  mov bl, 01b
+  shl bl, cl
+  not bl
+  and [CASTLING_STATE], bl
+
+@@save_current_state:
+  call state_flip_turn ; Restore the current turn
+
   ; Save the current en passant & castling state
   mov al, [CASTLING_STATE]
   mov [(HistEntry PTR di).heCastlingBefore], al
   mov al, [EN_PASSANT_STATE]
   mov [(HistEntry PTR di).heEPBefore], al
+
+  ; Clear en_passant state
+  mov [EN_PASSANT_STATE], 0 ; No-enpassant
 
   ; Get the flags
   mov bx, dx
@@ -129,105 +280,136 @@ proc apply_move
   shr bx, mvFlags
 
   ; Switch case on flags
-.normal:
+@@normal:
   test bx, bx
-  jz .end_apply_move
+  jz @@end_apply_move
 
-.enPassant:
+@@en_passant:
   cmp bx, EN_PASSANT
-  jne .castle_queen
-  pop bx ; Restore the to cords
-  mov ax, bx ; Store prev to cords
-  and bx, NOT MASK bcY ; Delete new bcY
-  and ax, MASK bcY ; Decreament Y
-  shr ax, bcY
-  sub ax
-  shl ax, bcY
-  or bx, ax ; Update
-  mov ax, EMPTY_PIECE
-  call board_place_piece ; Update board state
+  jne @@castle_queen
+  mov bx, cx
+  and bx, MASK bcX
+  mov ax, si
+  and ax, MASK bcY
+  or  bx, ax
+  mov al, EMPTY_PIECE
+  call board_place_piece
 
-  jmp .end_apply_move
-.castle_queen:
+  jmp @@end_apply_move
+
+@@castle_queen:
   cmp bx, CASTLE_QUEEN
-  jne .castle_king
+  jne @@castle_king
   mov bx, RELATIVE_QUEEN_ROOK_CORDS
   call relative_cords
   mov ax, EMPTY_PIECE
   call board_place_piece
   mov bx, RELATIVE_QUEEN_ROOK_CASTLE_CORDS
-  mov ax, ROOK
-  call board_place_piece
-  mov bx, 1
+  call relative_cords
   mov ax, [WHITE_TURN]
-  shl ax, 1
-  shl bx, ax
-  or [CASTLING_STATE], bx
-  jmp .end_apply_move
+  shl ax, pcColor
+  or ax, ROOK
+  call board_place_piece
+  mov cl, [WHITE_TURN]
+  mov bl, 11b
+  shl bl, cl
+  not bl
+  and [CASTLING_STATE], bl
+  jmp @@end_apply_move
 
-.castle_king:
-  cmp bx, CASTLING_KING
-  jne .double_push_pawn
+@@castle_king:
+  cmp bx, CASTLE_KING
+  jne @@double_push_pawn
   mov bx, RELATIVE_KING_ROOK_CORDS
   call relative_cords
   mov ax, EMPTY_PIECE
   call board_place_piece
   mov bx, RELATIVE_KING_ROOK_CASTLE_CORDS
-  mov ax, ROOK
-  call board_place_piece
-  mov bx, 2
+  call relative_cords
   mov ax, [WHITE_TURN]
-  shl ax, 1
-  shl bx, ax
-  or [CASTLING_STATE], bx
-  jmp .end_apply_move
+  xor ax, 1 ; Flips to dark
+  shl ax, pcColor
+  or ax, ROOK
+  call board_place_piece
+  mov cl, [WHITE_TURN]
+  mov bl, 11b
+  shl bl, cl
+  not bl
+  and [CASTLING_STATE], bl
+  jmp @@end_apply_move
 
-.double_push_pawn:
+@@double_push_pawn:
   cmp bx, DOUBLE_PUSH_PAWN
-  jne .promote_knight
-  pop bx ; Restore to cords
-  mov ax, 1
-  shl ax, hasEnPassant
-  or ax, bx
-  mov [EN_PASSANT_STATE], ax
-  jmp .end_apply_move
+  jne @@promote_knight
+  mov bl, cl ; Restore to cords
+  shl bl, enPassantCords
+  mov al, 1
+  shl al, hasEnPassant
+  or al, bl
+  mov [EN_PASSANT_STATE], al
+  jmp @@end_apply_move
 
-.promote_knight:
+@@promote_knight:
   cmp bx, PROMOTE_KNIGHT
-  jmp .promote_bishop
-  pop bx ; Restore to cords
-  mov ax, KNIGHT
+  jne @@promote_bishop
+  mov bx, cx ; Restore to cords
+  mov ax, [WHITE_TURN]
+  shl ax, pcColor
+  or ax, KNIGHT
   call board_place_piece
-  jmp .end_apply_move
+  jmp @@end_apply_move
 
-.promote_bishop:
+@@promote_bishop:
   cmp bx, PROMOTE_BISHOP
-  jmp .promote_bishop
-  pop bx ; Restore to cords
-  mov ax, BISHOP
+  jne @@promote_rook
+  mov bx, cx ; Restore to cords
+  mov ax, [WHITE_TURN]
+  shl ax, pcColor
+  or ax, BISHOP
   call board_place_piece
-  jmp .end_apply_move
+  jmp @@end_apply_move
 
-.promote_rook:
+@@promote_rook:
   cmp bx, PROMOTE_ROOK
-  jmp .promote_rook
-  pop bx ; Restore to cords
-  mov ax, ROOK
+  jne @@promote_queen
+  mov bx, cx ; Restore to cords
+  mov ax, [WHITE_TURN]
+  shl ax, pcColor
+  or ax, ROOK
   call board_place_piece
-  jmp .end_apply_move
+  jmp @@end_apply_move
 
-.promote_queen:
+@@promote_queen:
   cmp bx, PROMOTE_QUEEN
-  jmp .end_apply_move
-  pop bx ; Restore to cords
-  mov ax, QUEEN
+  jne @@end_apply_move
+  mov bx, cx ; Restore to cords
+  mov ax, [WHITE_TURN]
+  shl ax, pcColor
+  or ax, QUEEN
   call board_place_piece
 
-.end_apply_move:
+@@end_apply_move:
   ; Flip the turn
   call state_flip_turn
+  add [MOVES_HISTORY_STACK_CURRENT], SIZE HistEntry
 
   popa
+  ret
+endp
+
+; Make a new move, returning error if move is not legal, and update the state overwise
+; Input:
+;   AX = Move
+; Output:
+;   CF = Set if move not legal
+proc make_move
+  cmp [MOVES_HISTORY_STACK_CURRENT], [MOVES_HISTORY_STACK_END]
+  je @@not_legal ; Move out of bounds
+  call is_move_legal
+  jc @@not_legal
+  call apply_move
+  mov [MOVES_HISTORY_STACK_REDO_END], [MOVES_HISTORY_STACK_CURRENT]
+@@not_legal:
   ret
 endp
 

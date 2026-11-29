@@ -10,6 +10,19 @@ DATASEG
   
 CODESEG
 
+public 
+
+; Checks if a move is legal using the current board + game state
+; Input:
+;   AX = Move
+; Output:
+;   CF = Set if not legal, else cleared
+proc is_move_legal
+  clc
+  ; TEMP!!!
+  ret
+endp
+
 ; Finds the BoardCords of the input's side king
 ; Input:
 ;   BX = color
@@ -23,7 +36,6 @@ proc get_moves_for_piece_no_check
   
 endp
 
-; 
 proc moves_for_pawn
 
 endp

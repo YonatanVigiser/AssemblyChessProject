@@ -7,16 +7,16 @@ include "pieces.inc"
 include "screen.inc"
 
 DATASEG
-	label BOARD byte ; Represent Square record
-		db 0Ch, 1Ah, 0Bh, 1Dh, 0Eh, 1Bh, 0Ah, 1Ch	; 8
-		db 19h, 09h, 19h, 09h, 19h, 09h, 19h, 09h	; 7
-		db 00h, 10h, 00h, 10h, 00h, 10h, 00h, 10h	; 6
-		db 10h, 00h, 10h, 00h, 10h, 00h, 10h, 00h	; 5
-		db 00h, 10h, 00h, 10h, 00h, 10h, 00h, 10h	; 4
-		db 10h, 00h, 10h, 00h, 10h, 00h, 10h, 00h	; 3
-		db 01h, 11h, 01h, 11h, 01h, 11h, 01h, 11h	; 2
-		db 14h, 02h, 13h, 05h, 16h, 03h, 12h, 04h	; 1
-		;   A  	  B     C     D     E     F     G     H
+  label BOARD byte ; Represent Square record
+  db 14h, 02h, 13h, 05h, 16h, 03h, 12h, 04h	; 8
+  db 01h, 11h, 01h, 11h, 01h, 11h, 01h, 11h	; 7
+  db 10h, 00h, 10h, 00h, 10h, 00h, 10h, 00h	; 6
+  db 00h, 10h, 00h, 10h, 00h, 10h, 00h, 10h	; 5
+  db 10h, 00h, 10h, 00h, 10h, 00h, 10h, 00h	; 4
+  db 00h, 10h, 00h, 10h, 00h, 10h, 00h, 10h	; 3
+  db 19h, 09h, 19h, 09h, 19h, 09h, 19h, 09h	; 2
+  db 0Ch, 1Ah, 0Bh, 1Dh, 0Eh, 1Bh, 0Ah, 1Ch	; 1
+  ;   A    B    C    D    E    F    G    H
 
 CODESEG
 
