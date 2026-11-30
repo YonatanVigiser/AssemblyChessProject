@@ -10,7 +10,7 @@ DATASEG
   
 CODESEG
 
-public 
+public is_move_legal
 
 ; Checks if a move is legal using the current board + game state
 ; Input:

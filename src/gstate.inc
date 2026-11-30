@@ -4,4 +4,4 @@ DATASEG
 global WHITE_TURN:byte, CASTLING_STATE:byte, EN_PASSANT_STATE:byte
 
 CODESEG
-global state_undo_move:proc, state_redo_move:proc, state_flip_turn:proc
+global state_undo_move:proc, state_redo_move:proc, state_flip_turn:proc, make_move:proc

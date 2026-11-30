@@ -2,6 +2,7 @@ IDEAL
 MODEL SMALL
 p186
 LOCALS @@
+JUMPS
 
 include "gstate.inc"
 include "move.inc"
@@ -18,7 +19,7 @@ DATASEG
     CASTLING_STATE db 1111b
 
     MOVES_HISTORY_STACK HistEntry MAX_HISTORY dup(<>)
-    MOVES_HISTORY_STACK_END dw offset MOVES_HISTORY_STACK + SIZE HistEntry * 16
+    MOVES_HISTORY_STACK_END dw offset MOVES_HISTORY_STACK + SIZE HistEntry * MAX_HISTORY
     MOVES_HISTORY_STACK_CURRENT dw offset MOVES_HISTORY_STACK
     MOVES_HISTORY_STACK_REDO_END dw offset MOVES_HISTORY_STACK
 CODESEG
@@ -85,9 +86,9 @@ proc state_undo_move
     jne @@castle_king
     mov bx, RELATIVE_QUEEN_ROOK_CORDS
     call relative_cords
-    mov ax, [WHITE_TURN]
-    shl ax, pcColor
-    or ax, ROOK
+    mov al, [WHITE_TURN]
+    shl al, pcColor
+    or al, ROOK
     call board_place_piece
     mov bx, RELATIVE_QUEEN_ROOK_CASTLE_CORDS
     call relative_cords
@@ -100,9 +101,9 @@ proc state_undo_move
     jne @@end_undo_move
     mov bx, RELATIVE_KING_ROOK_CORDS
     call relative_cords
-    mov ax, [WHITE_TURN]
-    shl ax, pcColor
-    or ax, ROOK
+    mov al, [WHITE_TURN]
+    shl al, pcColor
+    or al, ROOK
     call board_place_piece
     mov bx, RELATIVE_KING_ROOK_CASTLE_CORDS
     call relative_cords
@@ -200,6 +201,12 @@ proc apply_move
   mov ax, EMPTY_PIECE
   call board_place_piece
 
+  ; Save the current en passant & castling state
+  mov al, [CASTLING_STATE]
+  mov [(HistEntry PTR di).heCastlingBefore], al
+  mov al, [EN_PASSANT_STATE]
+  mov [(HistEntry PTR di).heEPBefore], al
+
   ; Custom behaviour
 
   ; Check if a rook is eaten or moved, or if the king is moved, in order to update the castle state if needed
@@ -208,11 +215,8 @@ proc apply_move
   call relative_cords
   cmp si, bx
   jne @@queen_rook_moved
-  mov cl, [WHITE_TURN]
   mov bl, 10b
-  shl bl, cl
-  not bl
-  and [CASTLING_STATE], bl
+  call clear_castle_rights
   jmp @@save_current_state
 
 @@queen_rook_moved:
@@ -220,11 +224,8 @@ proc apply_move
   call relative_cords
   cmp si, bx
   jne @@king_moved
-  mov cl, [WHITE_TURN]
   mov bl, 01b
-  shl bl, cl
-  not bl
-  and [CASTLING_STATE], bl
+  call clear_castle_rights
   jmp @@save_current_state
 
 @@king_moved:
@@ -232,11 +233,8 @@ proc apply_move
   call relative_cords
   cmp si, bx
   jne @@king_rook_eaten
-  mov cl, [WHITE_TURN]
   mov bl, 11b
-  shl bl, cl
-  not bl
-  and [CASTLING_STATE], bl
+  call clear_castle_rights
   jmp @@save_current_state
 
 @@king_rook_eaten:
@@ -245,31 +243,21 @@ proc apply_move
   call relative_cords
   cmp cx, bx
   jne @@save_current_state
-  mov cl, [WHITE_TURN]
   mov bl, 10b
-  shl bl, cl
-  not bl
-  and [CASTLING_STATE], bl
+  call clear_castle_rights
+  jmp @@save_current_state
 
 @@queen_rook_eaten:
   mov bx, RELATIVE_QUEEN_ROOK_CORDS
   call relative_cords
   cmp cx, bx
   jne @@save_current_state
-  mov cl, [WHITE_TURN]
   mov bl, 01b
-  shl bl, cl
-  not bl
-  and [CASTLING_STATE], bl
+  call clear_castle_rights
+  jmp @@save_current_state
 
 @@save_current_state:
   call state_flip_turn ; Restore the current turn
-
-  ; Save the current en passant & castling state
-  mov al, [CASTLING_STATE]
-  mov [(HistEntry PTR di).heCastlingBefore], al
-  mov al, [EN_PASSANT_STATE]
-  mov [(HistEntry PTR di).heEPBefore], al
 
   ; Clear en_passant state
   mov [EN_PASSANT_STATE], 0 ; No-enpassant
@@ -306,15 +294,12 @@ proc apply_move
   call board_place_piece
   mov bx, RELATIVE_QUEEN_ROOK_CASTLE_CORDS
   call relative_cords
-  mov ax, [WHITE_TURN]
-  shl ax, pcColor
-  or ax, ROOK
+  mov al, [WHITE_TURN]
+  shl al, pcColor
+  or al, ROOK
   call board_place_piece
-  mov cl, [WHITE_TURN]
   mov bl, 11b
-  shl bl, cl
-  not bl
-  and [CASTLING_STATE], bl
+  call clear_castle_rights
   jmp @@end_apply_move
 
 @@castle_king:
@@ -326,16 +311,12 @@ proc apply_move
   call board_place_piece
   mov bx, RELATIVE_KING_ROOK_CASTLE_CORDS
   call relative_cords
-  mov ax, [WHITE_TURN]
-  xor ax, 1 ; Flips to dark
-  shl ax, pcColor
-  or ax, ROOK
+  mov al, [WHITE_TURN]
+  shl al, pcColor
+  or al, ROOK
   call board_place_piece
-  mov cl, [WHITE_TURN]
   mov bl, 11b
-  shl bl, cl
-  not bl
-  and [CASTLING_STATE], bl
+  call clear_castle_rights
   jmp @@end_apply_move
 
 @@double_push_pawn:
@@ -353,9 +334,9 @@ proc apply_move
   cmp bx, PROMOTE_KNIGHT
   jne @@promote_bishop
   mov bx, cx ; Restore to cords
-  mov ax, [WHITE_TURN]
-  shl ax, pcColor
-  or ax, KNIGHT
+  mov al, [WHITE_TURN]
+  shl al, pcColor
+  or al, KNIGHT
   call board_place_piece
   jmp @@end_apply_move
 
@@ -363,9 +344,9 @@ proc apply_move
   cmp bx, PROMOTE_BISHOP
   jne @@promote_rook
   mov bx, cx ; Restore to cords
-  mov ax, [WHITE_TURN]
-  shl ax, pcColor
-  or ax, BISHOP
+  mov al, [WHITE_TURN]
+  shl al, pcColor
+  or al, BISHOP
   call board_place_piece
   jmp @@end_apply_move
 
@@ -373,9 +354,9 @@ proc apply_move
   cmp bx, PROMOTE_ROOK
   jne @@promote_queen
   mov bx, cx ; Restore to cords
-  mov ax, [WHITE_TURN]
-  shl ax, pcColor
-  or ax, ROOK
+  mov al, [WHITE_TURN]
+  shl al, pcColor
+  or al, ROOK
   call board_place_piece
   jmp @@end_apply_move
 
@@ -383,16 +364,15 @@ proc apply_move
   cmp bx, PROMOTE_QUEEN
   jne @@end_apply_move
   mov bx, cx ; Restore to cords
-  mov ax, [WHITE_TURN]
-  shl ax, pcColor
-  or ax, QUEEN
+  mov al, [WHITE_TURN]
+  shl al, pcColor
+  or al, QUEEN
   call board_place_piece
 
 @@end_apply_move:
   ; Flip the turn
   call state_flip_turn
   add [MOVES_HISTORY_STACK_CURRENT], SIZE HistEntry
-
   popa
   ret
 endp
@@ -403,13 +383,22 @@ endp
 ; Output:
 ;   CF = Set if move not legal
 proc make_move
-  cmp [MOVES_HISTORY_STACK_CURRENT], [MOVES_HISTORY_STACK_END]
+  push ax
+  mov ax, [MOVES_HISTORY_STACK_END]
+  cmp [MOVES_HISTORY_STACK_CURRENT], ax
   je @@not_legal ; Move out of bounds
   call is_move_legal
   jc @@not_legal
   call apply_move
-  mov [MOVES_HISTORY_STACK_REDO_END], [MOVES_HISTORY_STACK_CURRENT]
+  mov ax, [MOVES_HISTORY_STACK_CURRENT]
+  mov [MOVES_HISTORY_STACK_REDO_END], ax
+@@done:
+  clc
+  pop ax
+  ret
 @@not_legal:
+  stc
+  pop ax
   ret
 endp
 
@@ -425,38 +414,32 @@ proc state_flip_turn
   ret
 endp
 
+; Clear castling rights for the side in WHITE_TURN
+; Input:
+;   BL = 10b (king side), 01b (queen side), 11b (both)
+; Output: Nothing
+; Changes: BL
+proc clear_castle_rights
+  push cx
+  mov cl, [WHITE_TURN]
+  shl cl, 1 ; white's bits are 2 higher
+  shl bl, cl
+  not bl
+  and [CASTLING_STATE], bl
+  pop cx
+  ret
+endp
+
 ; Flips the given BoardCords to be relative to the current player
 ; Input:
 ;   BX = BoardCords
 ; Output:
 ;   BX = BoardCords flipped if needed
 proc relative_cords
-  push ax
-  push dx
-  mov ax, [WHITE_TURN]
-  cmp ax, 1 ; Flip if white
-  jne .no_flip
-  ; Flip X
-  mov dx, bx
-  and bx, NOT MASK bcX
-  and dx, MASK bcX
-  shr dx, bcX
-  mov ax, 8
-  sub ax, dx
-  shl ax, bcX
-  or bx, ax
-  ; Flip Y
-  mov dx, bx
-  and bx, NOT MASK bcY
-  and dx, MASK bcY
-  shr dx, bcY
-  mov ax, 8
-  sub ax, dx
-  shl ax, bcY
-  or dx, ax
-.no_flip:
-  pop dx
-  pop ax
+  cmp [WHITE_TURN], 1
+  jne @@done
+  xor bx, MASK bcY   ; Flip
+@@done:
   ret
 endp
 
