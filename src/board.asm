@@ -96,7 +96,6 @@ endp
 ;   BX = BoardCords
 ; Output: Nothing
 proc board_highlight
-  push ax
   push dx
 
   mov dl, [Board + bx]
@@ -105,7 +104,6 @@ proc board_highlight
   or al, dl
   mov [Board + bx], al
 
-  pop ax
   pop dx
   ret
 endp

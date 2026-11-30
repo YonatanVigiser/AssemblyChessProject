@@ -89,6 +89,7 @@ proc draw_square
   and dx, MASK sqHighlight
   test dx, dx
   pop dx
+  push dx ; Save dx
   jz @@select
   mov si, offset HIGHLIGHT_BMP
   mov cx, SQUARE_SIZE
@@ -109,6 +110,7 @@ proc draw_square
   loop @@hrow
 
 @@select:
+  pop dx ; Restore dx
   and dx, MASK sqSelect
   test dx, dx
   jz @@done
