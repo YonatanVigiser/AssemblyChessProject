@@ -217,7 +217,7 @@ proc apply_move
   jne @@queen_rook_moved
   mov bl, 10b
   call clear_castle_rights
-  jmp @@save_current_state
+  jmp @@king_rook_eaten
 
 @@queen_rook_moved:
   mov bx, RELATIVE_QUEEN_ROOK_CORDS
@@ -226,7 +226,7 @@ proc apply_move
   jne @@king_moved
   mov bl, 01b
   call clear_castle_rights
-  jmp @@save_current_state
+  jmp @@king_rook_eaten
 
 @@king_moved:
   mov bx, RELATIVE_KING_CORDS
@@ -235,14 +235,14 @@ proc apply_move
   jne @@king_rook_eaten
   mov bl, 11b
   call clear_castle_rights
-  jmp @@save_current_state
+  jmp @@king_rook_eaten
 
 @@king_rook_eaten:
   call state_flip_turn ; Flips the turn for the current tests
   mov bx, RELATIVE_KING_ROOK_CORDS
   call relative_cords
   cmp cx, bx
-  jne @@save_current_state
+  jne @@queen_rook_eaten
   mov bl, 10b
   call clear_castle_rights
   jmp @@save_current_state
