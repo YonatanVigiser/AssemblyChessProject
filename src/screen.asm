@@ -37,6 +37,31 @@ proc board_screen_draw_offset
   ret
 endp
 
+; Returns the framebuffer offset of a pixel
+; Input:
+;   AX = Pixel X (0-319)
+;   BX = Pixel Y (0-199)
+; Output:
+;   ES:DI = Framebuffer offset
+proc pixel_draw_offset
+  push ax
+
+  ; DI = Y * 320 + X = (Y << 8) + (Y << 6) + X
+  mov di, bx
+  shl di, 8
+  add di, ax
+  mov ax, bx
+  shl ax, 6
+  add di, ax
+
+  ; ES = Screen Segment
+  mov ax, VIDEO_SEG
+  mov es, ax
+
+  pop ax
+  ret
+endp
+
 ; Calculates the board XY cords from pixel XY cords
 ; Input:
 ; 	AX = Pixel X
@@ -81,7 +106,7 @@ proc menu_entry_from_pixel
   push bx
 	sub ax, MENU_DRAWING_START_X
 	jb @@out_of_menu
-	cmp ax, MENU_SQUARE_SIZE
+	cmp ax, MENU_WIDTH
 	jae @@out_of_menu
 	sub bx, MENU_DRAWING_START_Y
 	jb @@out_of_menu

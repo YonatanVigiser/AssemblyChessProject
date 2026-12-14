@@ -7,13 +7,13 @@ LOCALS @@
 include "screen.inc"
 include "pieces.inc"
 include "actions.inc"
+include "board.inc"
+include "input.inc"
+include "text.inc"
 
 DATASEG
 
 CODESEG
-extrn draw_board:proc
-extrn poll_next_action:proc
-extrn board_select:proc
 
 ; ATTENTION: As a general role of thumb, calling a proc might NOT save the flags.
 
@@ -24,13 +24,23 @@ mainloop:
   mov bx, ax
   and ax, MASK acType
   shr ax, acType
+  cmp ax, SELECT_MENU_ACTION
+  je menu_action
   cmp ax, SELECT_SQUARE_ACTION
   jne next
+  ; Select only the clicked square
   and bx, MASK acData
   shr bx, acData
-  mov dx, 1
+  call board_clear_marks
+  mov ax, 1
   call board_select
 	call draw_board
+  jmp next
+menu_action:
+  and bx, MASK acData
+  shr bx, acData
+  cmp bx, MENU_EXIT
+  je exit
 next:
   jmp mainloop
 
@@ -49,6 +59,8 @@ start:
   mov ax, 1
   int 33h
 
+  call text_init
+  call board_reset
 	call draw_board
 
   jmp mainloop
@@ -56,7 +68,7 @@ start:
 exit:
 	; Set video mode
 	mov ah, 0
-	mov al, 03h ; VGA graphics mode, 16 colors, 320x200, 8 pages
+	mov al, 03h ; Text mode, 80x25, 16 colors
 	int 10h
 	mov 	ax, 4c00h
 	int 	21h
