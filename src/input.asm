@@ -5,17 +5,50 @@ LOCALS @@
 
 include "actions.inc"
 include "cords.inc"
+include "input.inc"
 
 DATASEG
     KEYBOARD_PREV_X_CORD db 0FFh
 
-    MENU_SCANCODES_LUT db 2Dh, 13h, 16h, 15h, 25h, 26h, 18h, 19h ; X, R, U, Y, K, L, O, P
+    ; Scancodes of the menu hotkeys, in MenuEntryAction order
+    MENU_SCANCODES_LUT db 25h, 26h, 18h, 19h, 16h, 15h, 13h, 2Dh ; K, L, O, P, U, Y, R, X
 CODESEG
 
 extrn board_xy_from_pixel:proc
 extrn menu_entry_from_pixel:proc
 
-public poll_next_action
+; Polls the next raw input: a key press, or a left mouse button click
+; Input: Nothing
+; Output:
+;   BX = RawInputKind (RAW_NONE / RAW_KEY / RAW_CLICK)
+;   AX = Key (AL = ASCII, AH = Scancode) - for RAW_KEY
+;   CX = Pixel X (0-319), DX = Pixel Y (0-199) - for RAW_CLICK
+proc poll_raw_input
+@@keyboard:
+  ; Peek next key in buffer
+  mov ah, 1
+  int 16h
+  jz @@mouse
+  ; Clear the next key in buffer
+  mov ah, 0
+  int 16h
+  mov bx, RAW_KEY
+  ret
+@@mouse:
+  push ax
+  mov ax, 5 ; get button press info
+  xor bx, bx ; BX = 0: left button
+  int 33h ; BX = press count since last call, CX/DX = position at last press
+  pop ax
+  test bx, bx
+  jz @@none ; no new press
+  shr cx, 1 ; Divide X cord by 2 - in 13h graphics mode the returned pixel is 0-639 instead of 0-319
+  mov bx, RAW_CLICK
+  ret
+@@none:
+  mov bx, RAW_NONE
+  ret
+endp
 
 ; Polls the next action. Return NOTHING_ACTION if there is no current action
 ; Input: Nothing
@@ -27,14 +60,14 @@ proc poll_next_action
   push dx
   push di
   push es
-@@keyboard:
-  ; Peek next key in buffer
-  mov ah, 1
-  int 16h
-  jz @@mouse
-  ; Clear the next key in buffer
-  mov ah, 0
-  int 16h
+
+  call poll_raw_input
+  cmp bx, RAW_KEY
+  je @@select_square_key
+  cmp bx, RAW_CLICK
+  je @@mouse
+  jmp @@no_action
+
 @@select_square_key:
 @@test_first_square_key:
   ; Upper case letter (A - H)
@@ -77,20 +110,14 @@ proc poll_next_action
   mov cx, MENU_ENTRY_COUNT
   mov al, ah ; To compare the scancode
   repne scasb
-  jne @@mouse
+  jne @@no_action
   mov ax, MENU_ENTRY_COUNT - 1
   sub ax, cx
   or ax, (SELECT_MENU_ACTION SHL acType)
   jmp @@exit
 @@mouse:
-  mov ax, 5 ; get button press info
-  xor bx, bx ; BX = 0: left button
-  int 33h ; BX = press count since last call, CX/DX = position at last press
-  test bx, bx
-  jz @@no_action ; no new press
   mov [KEYBOARD_PREV_X_CORD], 0FFh
   mov ax, cx
-  shr ax, 1 ; Divide X cord by 2 - in 13h grpahics mode the returned pixel is 0-639 instead of 0-319
   mov bx, dx
 @@mouse_square_selection:
   call board_xy_from_pixel

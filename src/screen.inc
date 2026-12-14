@@ -9,8 +9,14 @@ MENU_SQUARE_SIZE EQU 16
 BOARD_DRAWING_START_X EQU 96
 BOARD_DRAWING_START_Y EQU 36
 
-MENU_DRAWING_START_X EQU 16
-MENU_DRAWING_START_Y EQU 16
+; Sidebar menu: MENU_ENTRY_COUNT entries of MENU_SQUARE_SIZE height, aligned with the board
+MENU_DRAWING_START_X EQU 8
+MENU_DRAWING_START_Y EQU BOARD_DRAWING_START_Y
+MENU_WIDTH EQU 80
+
+; BIOS 8x8 font text grid (40 x 25)
+CHAR_SIZE EQU 8
 
 CODESEG
 global board_xy_from_pixel:proc, board_screen_draw_offset:proc, menu_entry_from_pixel:proc, hide_mouse:proc, show_mouse:proc
+global pixel_draw_offset:proc
