@@ -1,0 +1,11 @@
+; UiState enum
+UI_IDLE EQU 0
+UI_PIECE_SELECTED EQU 1
+UI_AWAIT_PROMO EQU 2
+UI_GAME_OVER EQU 3
+
+DATASEG
+global UI_STATE:byte
+
+CODESEG
+global game_run:proc
