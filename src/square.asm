@@ -26,6 +26,7 @@ CODESEG
 ; Input:
 ;   ES:DI = Screen draw offset
 ;   SI = Square Record
+;   CL = Background color (0FFh = by the square color)
 ; Output: Nothing
 proc draw_square
 	pusha
@@ -33,12 +34,16 @@ proc draw_square
   ; DX = Square
   mov dx, si
 
-  ; BL = Background color by the square color
+  ; BL = Background color
+  mov bl, cl
+  cmp bl, 0FFh
+  jne @@piece
   mov bx, dx
   and bx, MASK sqColor
   mov cl, sqColor
   shr bx, cl
   mov bl, [SQUARE_COLORS + bx]
+@@piece:
 
   ; AL = Piece
   mov ax, dx

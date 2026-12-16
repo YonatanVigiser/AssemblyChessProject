@@ -14,6 +14,24 @@ include "text.inc"
 DATASEG
   FONT_PTR dd 0 ; Far pointer to the BIOS 8x8 font (chars 0-127, 8 bytes each)
   CLOCK_BUFFER db "00:00", 0
+
+  ; Tiny 3x5 font for the board coordinates: '1'-'8', then 'a'-'h'. 5 rows per char, bit 2 = left pixel
+  TINY_FONT db 010b, 110b, 010b, 010b, 111b ; 1
+            db 110b, 001b, 010b, 100b, 111b ; 2
+            db 110b, 001b, 010b, 001b, 110b ; 3
+            db 101b, 101b, 111b, 001b, 001b ; 4
+            db 111b, 100b, 110b, 001b, 110b ; 5
+            db 011b, 100b, 110b, 101b, 010b ; 6
+            db 111b, 001b, 010b, 010b, 010b ; 7
+            db 010b, 101b, 010b, 101b, 010b ; 8
+            db 000b, 011b, 101b, 101b, 011b ; a
+            db 100b, 110b, 101b, 101b, 110b ; b
+            db 000b, 011b, 100b, 100b, 011b ; c
+            db 001b, 011b, 101b, 101b, 011b ; d
+            db 000b, 011b, 111b, 100b, 011b ; e
+            db 011b, 100b, 110b, 100b, 100b ; f
+            db 011b, 101b, 011b, 001b, 110b ; g
+            db 100b, 100b, 110b, 101b, 101b ; h
 CODESEG
 
 ; Loads the BIOS 8x8 font pointer. Must be called once, before printing anything.
@@ -171,6 +189,56 @@ proc print_clock
   mov si, offset CLOCK_BUFFER
   call print_string
 
+  popa
+  ret
+endp
+
+; Draws a char of the tiny 3x5 font, on a transparent background
+; Input:
+;   DL = Char ('1'-'8' or 'a'-'h')
+;   AX = Pixel X
+;   BX = Pixel Y
+;   CL = Color
+; Output: Nothing
+proc print_tiny_char
+  pusha
+  push es
+  call hide_mouse
+
+  call pixel_draw_offset ; ES:DI = Top left
+
+  ; SI = Glyph
+  xor dh, dh
+  sub dl, '1'
+  cmp dl, 8
+  jb @@glyph
+  sub dl, 'a' - '1' - 8
+@@glyph:
+  mov si, dx
+  shl si, 2
+  add si, dx ; * 5
+  add si, offset TINY_FONT
+
+  mov dx, 5 ; Rows
+@@row:
+  mov ah, [si]
+  shl ah, 5 ; Bit 2 -> bit 7
+  mov bx, 3 ; Pixels
+@@pixel:
+  shl ah, 1
+  jnc @@next
+  mov [es:di], cl
+@@next:
+  inc di
+  dec bx
+  jnz @@pixel
+  add di, SCREEN_WIDTH - 3
+  inc si
+  dec dx
+  jnz @@row
+
+  call show_mouse
+  pop es
   popa
   ret
 endp

@@ -5,6 +5,8 @@ LOCALS @@
 
 include "pieces.inc"
 include "screen.inc"
+include "colors.inc"
+include "text.inc"
 include "board.inc"
 
 DATASEG
@@ -20,6 +22,8 @@ DATASEG
   ;   A    B    C    D    E    F    G    H
 
   BOARD db 64 dup(0) ; Represent Square record, filled by board_reset
+
+  CHECK_SQUARE db 0FFh ; Index of the square drawn in the check color (0FFh = none). Set by the game
 
 CODESEG
 
@@ -39,6 +43,13 @@ proc draw_board
   mov dl, [Board + di]
   xor dh, dh
   mov si, dx ; SI = Square record
+  ; CL = Background color override
+  mov cx, di
+  cmp cl, [CHECK_SQUARE]
+  mov cl, CHECK_COLOR
+  je @@draw
+  mov cl, 0FFh
+@@draw:
   push di
   call board_screen_draw_offset
   call draw_square
@@ -51,6 +62,39 @@ proc draw_board
   cmp bx, 8
   jb @@row
   call show_mouse 
+  popa
+  ret
+endp
+
+; Draws the coordinates beside the board: the files (a-h) below it and the ranks (1-8) to its left
+; Input: Nothing
+; Output: Nothing
+proc draw_board_coords
+  pusha
+
+  mov cl, COORD_COLOR
+  ; Files, centered under each column
+  mov dl, 'a'
+  mov ax, BOARD_DRAWING_START_X + (SQUARE_SIZE - 3) / 2
+  mov bx, BOARD_DRAWING_START_Y + 8 * SQUARE_SIZE + 2
+@@file:
+  call print_tiny_char
+  add ax, SQUARE_SIZE
+  inc dl
+  cmp dl, 'h'
+  jbe @@file
+
+  ; Ranks, from 8 at the top, centered beside each row
+  mov dl, '8'
+  mov ax, BOARD_DRAWING_START_X - 5
+  mov bx, BOARD_DRAWING_START_Y + (SQUARE_SIZE - 5) / 2
+@@rank:
+  call print_tiny_char
+  add bx, SQUARE_SIZE
+  dec dl
+  cmp dl, '1'
+  jae @@rank
+
   popa
   ret
 endp

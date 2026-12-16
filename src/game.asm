@@ -75,6 +75,7 @@ proc game_run
   mov [TIME_CONTROL], al
   mov al, SCREEN_BG_COLOR
   call clear_screen
+  call draw_board_coords
   call new_game
 
 @@loop:
@@ -375,6 +376,7 @@ endp
 proc draw_game
   pusha
 
+  call mark_check
   call draw_board
   call draw_sidebar
   call game_running
@@ -411,6 +413,28 @@ proc draw_game
   call draw_result_box
 @@done:
   popa
+  ret
+endp
+
+; Marks the king of the side to move when it's in check (or checkmated)
+; Input: Nothing
+; Output: Nothing
+proc mark_check
+  push ax
+  push bx
+  mov [CHECK_SQUARE], 0FFh
+  cmp [GAME_STATUS], ST_CHECK
+  je @@king
+  cmp [GAME_STATUS], ST_CHECKMATE
+  jne @@done
+@@king:
+  mov al, [WHITE_TURN]
+  call find_king
+  jc @@done
+  mov [CHECK_SQUARE], bl
+@@done:
+  pop bx
+  pop ax
   ret
 endp
 
