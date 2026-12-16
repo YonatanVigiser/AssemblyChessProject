@@ -884,6 +884,51 @@ proc is_insufficient_material
   ret
 endp
 
+; Checks if a side has more than a lone king or a king and a single minor piece
+; (used to decide whether a timeout loses or draws - a simplification of the FIDE rule)
+; Input:
+;   AL = Color (1 = white)
+; Output:
+;   CF = Set if the side has mating material
+proc has_mating_material
+  pusha
+
+  mov ah, al ; AH = Color
+  xor cl, cl ; CL = Minor pieces
+  xor bx, bx
+@@square:
+  call board_get_piece
+  test al, al
+  jz @@next_square
+  mov dl, al
+  shr dl, pcColor
+  cmp dl, ah
+  jne @@next_square
+  and al, MASK pcType
+  cmp al, KING
+  je @@next_square
+  cmp al, KNIGHT
+  je @@minor
+  cmp al, BISHOP
+  jne @@sufficient ; Pawn, rook or queen
+@@minor:
+  inc cl
+  cmp cl, 1
+  ja @@sufficient
+@@next_square:
+  inc bx
+  cmp bx, 64
+  jb @@square
+
+  popa
+  clc
+  ret
+@@sufficient:
+  popa
+  stc
+  ret
+endp
+
 ; Evaluates the position of the side to move into GAME_STATUS. Overwrites MOVE_LIST.
 ; Input: Nothing
 ; Output:

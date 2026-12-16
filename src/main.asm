@@ -8,6 +8,7 @@ include "screen.inc"
 include "text.inc"
 include "game.inc"
 include "zobrist.inc"
+include "opening.inc"
 
 DATASEG
 
@@ -33,8 +34,12 @@ start:
   call text_init
   call zobrist_init
 
-  xor al, al ; No timer
+  ; Opening screen -> game -> back to the opening screen, until the player quits
+app_loop:
+  call opening_run
+  jc exit
   call game_run
+  jmp app_loop
 
 exit:
 	; Set video mode

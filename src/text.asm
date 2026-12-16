@@ -146,13 +146,7 @@ proc print_clock
   pusha
   push dx ; Save row/column
 
-  ; AX = Seconds = (ticks * 10 + 181) / 182
-  mov bx, 10
-  mul bx ; DX:AX = ticks * 10
-  add ax, 181
-  adc dx, 0
-  mov bx, 182
-  div bx
+  call ticks_to_seconds
 
   ; AX = Minutes, DX = Seconds
   xor dx, dx
@@ -178,6 +172,26 @@ proc print_clock
   call print_string
 
   popa
+  ret
+endp
+
+; Converts BIOS ticks to whole seconds, rounded up
+; Input:
+;   AX = Time in BIOS ticks (18.2 per second)
+; Output:
+;   AX = Seconds
+proc ticks_to_seconds
+  push bx
+  push dx
+  ; AX = (ticks * 10 + 181) / 182
+  mov bx, 10
+  mul bx ; DX:AX = ticks * 10
+  add ax, 181
+  adc dx, 0
+  mov bx, 182
+  div bx
+  pop dx
+  pop bx
   ret
 endp
 
