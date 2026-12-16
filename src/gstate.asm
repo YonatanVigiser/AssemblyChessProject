@@ -18,7 +18,8 @@ DATASEG
     EN_PASSANT_STATE db 0
     CASTLING_STATE db 1111b
 
-    MOVES_HISTORY_STACK HistEntry MAX_HISTORY dup(<>)
+    ; One spare entry past the end: legality trials (apply + undo) must work even when the history is full
+    MOVES_HISTORY_STACK HistEntry MAX_HISTORY + 1 dup(<>)
     MOVES_HISTORY_STACK_END dw offset MOVES_HISTORY_STACK + SIZE HistEntry * MAX_HISTORY
     MOVES_HISTORY_STACK_CURRENT dw offset MOVES_HISTORY_STACK
     MOVES_HISTORY_STACK_REDO_END dw offset MOVES_HISTORY_STACK
@@ -383,22 +384,34 @@ endp
 ; Output:
 ;   CF = Set if move not legal
 proc make_move
-  push ax
-  mov ax, [MOVES_HISTORY_STACK_END]
-  cmp [MOVES_HISTORY_STACK_CURRENT], ax
+  push bx
+  mov bx, [MOVES_HISTORY_STACK_END]
+  cmp [MOVES_HISTORY_STACK_CURRENT], bx
   je @@not_legal ; Move out of bounds
   call is_move_legal
   jc @@not_legal
   call apply_move
-  mov ax, [MOVES_HISTORY_STACK_CURRENT]
-  mov [MOVES_HISTORY_STACK_REDO_END], ax
+  mov bx, [MOVES_HISTORY_STACK_CURRENT]
+  mov [MOVES_HISTORY_STACK_REDO_END], bx
 @@done:
   clc
-  pop ax
+  pop bx
   ret
 @@not_legal:
   stc
-  pop ax
+  pop bx
+  ret
+endp
+
+; Resets the game state to a new game (does NOT reset the board)
+; Input: Nothing
+; Output: Nothing
+proc state_reset
+  mov [WHITE_TURN], 1
+  mov [CASTLING_STATE], 1111b
+  mov [EN_PASSANT_STATE], 0
+  mov [MOVES_HISTORY_STACK_CURRENT], offset MOVES_HISTORY_STACK
+  mov [MOVES_HISTORY_STACK_REDO_END], offset MOVES_HISTORY_STACK
   ret
 endp
 
