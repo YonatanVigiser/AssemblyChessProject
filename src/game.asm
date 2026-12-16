@@ -17,6 +17,7 @@ include "text.inc"
 include "gstate.inc"
 include "rules.inc"
 include "game.inc"
+include "sidebar.inc"
 
 STATUS_ROW EQU 1
 STATUS_COL EQU 12 ; Above the board
@@ -41,6 +42,8 @@ CODESEG
 proc game_run
   pusha
   mov [TIME_CONTROL], al
+  mov al, SCREEN_BG_COLOR
+  call clear_screen
   call new_game
 
 @@loop:
@@ -278,13 +281,14 @@ proc update_game_status
   ret
 endp
 
-; Draws the board & the status line
+; Draws the board, the sidebar & the status line
 ; Input: Nothing
 ; Output: Nothing
 proc draw_game
   pusha
 
   call draw_board
+  call draw_sidebar
 
   ; SI = Status message
   mov si, offset S_GAME_OVER

@@ -415,6 +415,40 @@ proc state_reset
   ret
 endp
 
+; Checks if there is a move to undo
+; Input: Nothing
+; Output:
+;   CF = Set if a move can be undone
+proc state_can_undo
+  push ax
+  mov ax, [MOVES_HISTORY_STACK_CURRENT]
+  cmp ax, offset MOVES_HISTORY_STACK
+  pop ax
+  je @@no
+  stc
+  ret
+@@no:
+  clc
+  ret
+endp
+
+; Checks if there is a move to redo
+; Input: Nothing
+; Output:
+;   CF = Set if a move can be redone
+proc state_can_redo
+  push ax
+  mov ax, [MOVES_HISTORY_STACK_CURRENT]
+  cmp ax, [MOVES_HISTORY_STACK_REDO_END]
+  pop ax
+  je @@no
+  stc
+  ret
+@@no:
+  clc
+  ret
+endp
+
 ; Flips the turn count
 ; Input: Nothing
 ; Output: Nothing
