@@ -8,7 +8,7 @@ ST_STALEMATE EQU 3
 ST_DRAW_MATERIAL EQU 4
 ST_DRAW_50 EQU 5
 ST_DRAW_REPETITION EQU 6
-ST_TIMEOUT EQU 7 ; The side to move ran out of time and lost (from here on, undo / redo are locked)
+ST_TIMEOUT EQU 7 ; The side to move ran out of time and lost
 ST_TIMEOUT_DRAW EQU 8 ; The side to move ran out of time, but the opponent can't checkmate
 
 DATASEG

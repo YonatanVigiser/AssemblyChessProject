@@ -64,7 +64,6 @@ DATASEG
   S_NO_MATING db "mating material", 0
   S_EMPTY db 0
   S_RESULT_HINT db "Undo or Restart", 0
-  S_TIMEOUT_HINT db "Restart or Exit", 0
 CODESEG
 
 ; Runs a game until the player exits
@@ -171,6 +170,7 @@ proc on_square
 
 @@move:
   call make_move
+  call timer_save_to_history
   call after_position_change
   jmp @@done
 
@@ -253,6 +253,7 @@ proc on_menu
   mov ax, [PROMO_MOVE]
   or ax, bx
   call make_move
+  call timer_save_to_history
   call after_position_change
   jmp @@done
 
@@ -266,18 +267,20 @@ proc on_menu
   call draw_game
   jmp @@done
 @@undo_move:
-  cmp [GAME_STATUS], ST_TIMEOUT
-  jae @@done ; A timeout can't be taken back
+  call state_can_undo
+  jnc @@done
   call state_undo_move
+  call timer_load_from_history
   call after_position_change
   jmp @@done
 
 @@redo:
   cmp bx, MENU_REDO
   jne @@reset
-  cmp [GAME_STATUS], ST_TIMEOUT
-  jae @@done
+  call state_can_redo
+  jnc @@done
   call state_redo_move
+  call timer_load_from_history
   call after_position_change
   jmp @@done
 
@@ -464,10 +467,6 @@ proc draw_result_box
 
   ; Hint
   mov si, offset S_RESULT_HINT
-  cmp [GAME_STATUS], ST_TIMEOUT
-  jb @@hint
-  mov si, offset S_TIMEOUT_HINT
-@@hint:
   mov bx, RESULT_BOX_Y + RESULT_BOX_HEIGHT - 14
   mov cl, BUTTON_DISABLED_TEXT_COLOR
   call print_centered

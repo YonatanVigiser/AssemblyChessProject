@@ -16,7 +16,6 @@ include "text.inc"
 include "square.inc"
 include "gstate.inc"
 include "game.inc"
-include "rules.inc"
 include "sidebar.inc"
 
 BUTTON_HEIGHT EQU MENU_SQUARE_SIZE - 2 ; A 1 pixel gap above and below each button
@@ -81,20 +80,14 @@ endp
 ; Output:
 ;   CF = Set if enabled
 proc entry_enabled
-  cmp bx, MENU_REDO
-  ja @@promote
-  ; Undo / Redo: locked after a timeout
-  cmp [GAME_STATUS], ST_TIMEOUT
-  jae @@disabled
   cmp bx, MENU_UNDO
   jne @@redo
   call state_can_undo
   ret
 @@redo:
+  cmp bx, MENU_REDO
+  jne @@promote
   call state_can_redo
-  ret
-@@disabled:
-  clc
   ret
 @@promote:
   cmp bx, MENU_PROMOTE_KNIGHT

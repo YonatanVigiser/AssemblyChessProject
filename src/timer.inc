@@ -8,3 +8,4 @@ TIME_CONTROL_COUNT EQU 5
 
 CODESEG
 global timer_reset:proc, timer_update:proc, draw_clocks:proc
+global timer_save_to_history:proc, timer_load_from_history:proc

@@ -8,6 +8,7 @@ JUMPS
 ; Only the clock of the side to move runs. The clocks are drawn in two boxes to the right of the board
 ; (black on top, white at the bottom, like the board).
 
+include "move.inc"
 include "colors.inc"
 include "screen.inc"
 include "text.inc"
@@ -32,6 +33,7 @@ DATASEG
   TIME_CONTROL_TICKS dw 0, 1092, 3276, 5460, 10920
 
   TIMER_ENABLED db 0
+  START_TIME dw 0 ; Ticks per player at the start of the game
   TIME_LEFT dw 0, 0 ; In ticks, indexed by color (0 = black, 1 = white)
   SHOWN_SECONDS dw 0, 0 ; The seconds drawn on each clock, to redraw only on a change
   LAST_TICK dw 0
@@ -53,6 +55,7 @@ proc timer_reset
   mov bl, al
   shl bx, 1
   mov ax, [TIME_CONTROL_TICKS + bx]
+  mov [START_TIME], ax
   mov [TIME_LEFT], ax
   mov [TIME_LEFT + 2], ax
   mov [SHOWN_SECONDS], 0FFFFh
@@ -66,6 +69,55 @@ proc timer_reset
   mov [LAST_TICK], ax
 
   popa
+  ret
+endp
+
+; Saves the clocks into the history entry of the last move. Call right after making a move.
+; Input: Nothing
+; Output: Nothing
+proc timer_save_to_history
+  push ax
+  push bx
+  call state_can_undo
+  jnc @@done ; No move
+  mov bx, [MOVES_HISTORY_STACK_CURRENT]
+  sub bx, SIZE HistEntry
+  mov ax, [TIME_LEFT]
+  mov [(HistEntry PTR bx).heClocks], ax
+  add bx, 2 ; White's clock
+  mov ax, [TIME_LEFT + 2]
+  mov [(HistEntry PTR bx).heClocks], ax
+@@done:
+  pop bx
+  pop ax
+  ret
+endp
+
+; Sets the clocks to the times saved with the current position (after an undo or a redo)
+; Input: Nothing
+; Output: Nothing
+proc timer_load_from_history
+  push ax
+  push bx
+  push dx
+
+  ; The starting times before the first move
+  mov ax, [START_TIME]
+  mov dx, ax
+  call state_can_undo
+  jnc @@set
+  mov bx, [MOVES_HISTORY_STACK_CURRENT]
+  sub bx, SIZE HistEntry
+  mov ax, [(HistEntry PTR bx).heClocks]
+  add bx, 2 ; White's clock
+  mov dx, [(HistEntry PTR bx).heClocks]
+@@set:
+  mov [TIME_LEFT], ax
+  mov [TIME_LEFT + 2], dx
+
+  pop dx
+  pop bx
+  pop ax
   ret
 endp
 
