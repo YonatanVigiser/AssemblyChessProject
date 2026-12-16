@@ -12,7 +12,7 @@ BOARD_DRAWING_START_Y EQU 36
 ; Sidebar menu: MENU_ENTRY_COUNT entries of MENU_SQUARE_SIZE height, aligned with the board
 MENU_DRAWING_START_X EQU 4
 MENU_DRAWING_START_Y EQU BOARD_DRAWING_START_Y
-MENU_WIDTH EQU 88
+MENU_WIDTH EQU 85 ; Leaves room for the rank numbers between the sidebar and the board
 
 ; BIOS 8x8 font text grid (40 x 25)
 CHAR_SIZE EQU 8
