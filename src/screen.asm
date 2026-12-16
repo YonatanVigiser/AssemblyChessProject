@@ -2,6 +2,10 @@ IDEAL
 MODEL SMALL
 p186
 LOCALS @@
+JUMPS
+
+; Screen geometry: pixel <-> board square / menu entry conversions, framebuffer offsets
+; and the mouse cursor.
 
 include "screen.inc"
 include "actions.inc"
@@ -64,33 +68,33 @@ endp
 
 ; Calculates the board XY cords from pixel XY cords
 ; Input:
-; 	AX = Pixel X
-; 	BX = Pixel Y
+;   AX = Pixel X
+;   BX = Pixel Y
 ; Output:
-; 	AX = Board X (0-7) - Or previous if fails
-; 	BX = Board Y (0-7) - Or previous if fails
+;   AX = Board X (0-7) - Or previous if fails
+;   BX = Board Y (0-7) - Or previous if fails
 ;   CF = Out of range
 proc board_xy_from_pixel
   push ax
   push bx
-	sub ax, BOARD_DRAWING_START_X
-	jb @@out_of_board
-	cmp ax, SQUARE_SIZE * 8
-	jae @@out_of_board
-	sub bx, BOARD_DRAWING_START_Y
-	jb @@out_of_board
-	cmp bx, SQUARE_SIZE * 8
-	jae @@out_of_board
-	shr ax, 4
-	shr bx, 4
+  sub ax, BOARD_DRAWING_START_X
+  jb @@out_of_board
+  cmp ax, SQUARE_SIZE * 8
+  jae @@out_of_board
+  sub bx, BOARD_DRAWING_START_Y
+  jb @@out_of_board
+  cmp bx, SQUARE_SIZE * 8
+  jae @@out_of_board
+  shr ax, 4
+  shr bx, 4
   add sp, 4 ; drop saved AX/BX
   clc
-	ret
+  ret
 @@out_of_board:
   stc
   pop bx
   pop ax
-	ret
+  ret
 endp
 
 ; Calculates the menu entry from pixel XY cords
@@ -104,19 +108,19 @@ endp
 proc menu_entry_from_pixel
   push ax
   push bx
-	sub ax, MENU_DRAWING_START_X
-	jb @@out_of_menu
-	cmp ax, MENU_WIDTH
-	jae @@out_of_menu
-	sub bx, MENU_DRAWING_START_Y
-	jb @@out_of_menu
-	cmp bx, MENU_ENTRY_COUNT * MENU_SQUARE_SIZE
-	jae @@out_of_menu
-	shr bx, 4
+  sub ax, MENU_DRAWING_START_X
+  jb @@out_of_menu
+  cmp ax, MENU_WIDTH
+  jae @@out_of_menu
+  sub bx, MENU_DRAWING_START_Y
+  jb @@out_of_menu
+  cmp bx, MENU_ENTRY_COUNT * MENU_SQUARE_SIZE
+  jae @@out_of_menu
+  shr bx, 4
   mov ax, bx ; Entry is determined by the Y cord
-  add sp, 4 ; drop saved AX/BX 
+  add sp, 4 ; drop saved AX/BX
   clc
-	ret
+  ret
 @@out_of_menu:
   pop bx
   pop ax
@@ -124,20 +128,26 @@ proc menu_entry_from_pixel
   ret
 endp
 
+; Hides the mouse cursor (calls nest: each hide needs a matching show)
+; Input: Nothing
+; Output: Nothing
 proc hide_mouse
-    push ax
-    mov ax, 2
-    int 33h
-    pop ax
-    ret
+  push ax
+  mov ax, 2
+  int 33h
+  pop ax
+  ret
 endp
 
+; Shows the mouse cursor (after a matching hide)
+; Input: Nothing
+; Output: Nothing
 proc show_mouse
-    push ax
-    mov ax, 1
-    int 33h
-    pop ax
-    ret
-endp show_mouse
+  push ax
+  mov ax, 1
+  int 33h
+  pop ax
+  ret
+endp
 
 END

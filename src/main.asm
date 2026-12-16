@@ -3,6 +3,10 @@ MODEL SMALL
 STACK 1000h
 p186
 LOCALS @@
+JUMPS
+
+; Entry point: sets up the screen, the mouse and the tables, then loops opening screen -> game
+; until the player quits.
 
 include "screen.inc"
 include "text.inc"
@@ -14,15 +18,15 @@ DATASEG
 
 CODESEG
 
-; ATTENTION: As a general role of thumb, calling a proc might NOT save the flags.
+; ATTENTION: As a general rule of thumb, calling a proc might NOT save the flags.
 
 start:
-	mov ax, @data
-	mov ds, ax
+  mov ax, @data
+  mov ds, ax
 
-	; Set video mode
-	mov ah, 0
-	mov al, VIDEO_MODE
+  ; Set video mode
+  mov ah, 0
+  mov al, VIDEO_MODE
   int 10h
 
   ; Init the mouse
@@ -42,10 +46,10 @@ app_loop:
   jmp app_loop
 
 exit:
-	; Set video mode
-	mov ah, 0
-	mov al, 03h ; Text mode, 80x25, 16 colors
-	int 10h
-	mov 	ax, 4c00h
-	int 	21h
+  ; Set video mode
+  mov ah, 0
+  mov al, 03h ; Text mode, 80x25, 16 colors
+  int 10h
+  mov ax, 4c00h
+  int 21h
 END start

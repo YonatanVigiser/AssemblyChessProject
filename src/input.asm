@@ -2,20 +2,24 @@ IDEAL
 MODEL SMALL
 p186
 LOCALS @@
+JUMPS
+
+; Input: polls the keyboard and the mouse, and turns them into actions (a board square or a menu entry).
+; Squares can be typed as a file letter then a rank digit (e.g. e2).
 
 include "actions.inc"
 include "cords.inc"
 include "input.inc"
 
 DATASEG
-    KEYBOARD_PREV_X_CORD db 0FFh
+  KEYBOARD_PREV_X_CORD db 0FFh
 
-    ; When set, menu hotkeys are checked before square keys, so B selects the bishop promotion
-    ; instead of the B file. Set by the game while waiting for a promotion selection.
-    INPUT_PROMOTION_MODE db 0
+  ; When set, menu hotkeys are checked before square keys, so B selects the bishop promotion
+  ; instead of the B file. Set by the game while waiting for a promotion selection.
+  INPUT_PROMOTION_MODE db 0
 
-    ; Scancodes of the menu hotkeys, in MenuEntryAction order
-    MENU_SCANCODES_LUT db 16h, 15h, 13h, 01h, 25h, 30h, 18h, 10h ; U, Y, R, Esc, K, B, O, Q
+  ; Scancodes of the menu hotkeys, in MenuEntryAction order
+  MENU_SCANCODES_LUT db 16h, 15h, 13h, 01h, 25h, 30h, 18h, 10h ; U, Y, R, Esc, K, B, O, Q
 CODESEG
 
 extrn board_xy_from_pixel:proc

@@ -2,8 +2,12 @@ IDEAL
 MODEL SMALL
 p186
 LOCALS @@
+JUMPS
 
-; Includes 
+; Drawing of 16x16 bitmaps: board squares (background, piece, highlight & select overlays)
+; and piece icons.
+
+; Includes
 include "pieces.inc"
 include "colors.inc"
 include "screen.inc"
@@ -29,7 +33,7 @@ CODESEG
 ;   CL = Background color (0FFh = by the square color)
 ; Output: Nothing
 proc draw_square
-	pusha
+  pusha
 
   ; DX = Square
   mov dx, si
