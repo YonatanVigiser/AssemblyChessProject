@@ -23,6 +23,9 @@ STRUC HistEntry
   heEaten          db ?
   heCastlingBefore db ?
   heEPBefore       db ?
+  heHalfmoveBefore db ? ; HALFMOVE_CLOCK before the move
+  heHashLow        dw ? ; Position hash after the move (for repetition detection)
+  heHashHigh       dw ?
 ENDS HistEntry
 
 EMPTY_MOVE EQU 0

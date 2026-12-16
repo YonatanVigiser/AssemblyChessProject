@@ -7,6 +7,7 @@ LOCALS @@
 include "screen.inc"
 include "text.inc"
 include "game.inc"
+include "zobrist.inc"
 
 DATASEG
 
@@ -30,6 +31,7 @@ start:
   int 33h
 
   call text_init
+  call zobrist_init
 
   xor al, al ; No timer
   call game_run
