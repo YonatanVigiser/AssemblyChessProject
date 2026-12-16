@@ -2,6 +2,7 @@ IDEAL
 MODEL SMALL
 p186
 LOCALS @@
+JUMPS
 
 ; Zobrist position hashing (32 bit), used to detect repeated positions.
 ; The random keys are generated at startup (xorshift32), so nothing is stored in the source.
