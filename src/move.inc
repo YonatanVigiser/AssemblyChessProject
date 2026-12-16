@@ -26,6 +26,7 @@ STRUC HistEntry
   heHalfmoveBefore db ? ; HALFMOVE_CLOCK before the move
   heHashLow        dw ? ; Position hash after the move (for repetition detection)
   heHashHigh       dw ?
+  heClocks         dw 2 dup (?) ; Time left after the move, by color (0 = black, 1 = white). Set by the game
 ENDS HistEntry
 
 EMPTY_MOVE EQU 0

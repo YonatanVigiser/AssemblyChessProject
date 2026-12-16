@@ -19,6 +19,7 @@ include "gstate.inc"
 include "rules.inc"
 include "game.inc"
 include "sidebar.inc"
+include "timer.inc"
 
 STATUS_ROW EQU 1
 STATUS_COL EQU 12 ; Above the board
@@ -31,7 +32,7 @@ RESULT_BOX_Y EQU BOARD_DRAWING_START_Y + (8 * SQUARE_SIZE - RESULT_BOX_HEIGHT) /
 
 DATASEG
   UI_STATE db UI_IDLE
-  TIME_CONTROL db 0 ; Time control index (no timer yet)
+  TIME_CONTROL db TC_NONE ; Time control index (TimeControl enum)
   SELECTED_SQUARE dw 0 ; BoardCords of the selected piece (UI_PIECE_SELECTED / UI_AWAIT_PROMO)
   PROMO_MOVE dw 0 ; The pending promotion move, without flags (UI_AWAIT_PROMO)
 
@@ -48,7 +49,9 @@ DATASEG
   S_BLACK_WINS db "Black wins!", 0
   S_DRAW db "Draw", 0
   RESULT_REASON1 dw offset S_BY_CHECKMATE, offset S_BY_STALEMATE, offset S_INSUFFICIENT, offset S_FIFTY_MOVES, offset S_THREEFOLD
+                 dw offset S_ON_TIME, offset S_ON_TIME_BUT
   RESULT_REASON2 dw offset S_EMPTY, offset S_EMPTY, offset S_MATERIAL, offset S_EMPTY, offset S_REPETITION
+                 dw offset S_EMPTY, offset S_NO_MATING
   S_BY_CHECKMATE db "by checkmate", 0
   S_BY_STALEMATE db "by stalemate", 0
   S_INSUFFICIENT db "insufficient", 0
@@ -56,6 +59,9 @@ DATASEG
   S_FIFTY_MOVES db "50-move rule", 0
   S_THREEFOLD db "threefold", 0
   S_REPETITION db "repetition", 0
+  S_ON_TIME db "on time", 0
+  S_ON_TIME_BUT db "on time, but no", 0
+  S_NO_MATING db "mating material", 0
   S_EMPTY db 0
   S_RESULT_HINT db "Undo or Restart", 0
 CODESEG
@@ -72,6 +78,7 @@ proc game_run
   call new_game
 
 @@loop:
+  call update_clocks
   call poll_next_action
   test ax, ax
   jz @@loop
@@ -107,6 +114,8 @@ endp
 proc new_game
   call board_reset
   call state_reset
+  mov al, [TIME_CONTROL]
+  call timer_reset
   call after_position_change
   ret
 endp
@@ -161,6 +170,7 @@ proc on_square
 
 @@move:
   call make_move
+  call timer_save_to_history
   call after_position_change
   jmp @@done
 
@@ -243,6 +253,7 @@ proc on_menu
   mov ax, [PROMO_MOVE]
   or ax, bx
   call make_move
+  call timer_save_to_history
   call after_position_change
   jmp @@done
 
@@ -256,14 +267,20 @@ proc on_menu
   call draw_game
   jmp @@done
 @@undo_move:
+  call state_can_undo
+  jnc @@done
   call state_undo_move
+  call timer_load_from_history
   call after_position_change
   jmp @@done
 
 @@redo:
   cmp bx, MENU_REDO
   jne @@reset
+  call state_can_redo
+  jnc @@done
   call state_redo_move
+  call timer_load_from_history
   call after_position_change
   jmp @@done
 
@@ -301,6 +318,45 @@ proc after_position_change
   ret
 endp
 
+; Returns whether the game is on (so the clock of the side to move runs)
+; Input: Nothing
+; Output:
+;   AL = Running (boolean)
+proc game_running
+  mov al, 1
+  cmp [UI_STATE], UI_GAME_OVER
+  jne @@done
+  xor al, al
+@@done:
+  ret
+endp
+
+; Runs the clock of the side to move, and ends the game when it runs out
+; Input: Nothing
+; Output: Nothing
+proc update_clocks
+  push ax
+  call game_running
+  call timer_update
+  jnc @@done
+
+  ; Flag fall: a loss, or a draw when the opponent can't checkmate
+  call cancel_selection
+  mov al, [WHITE_TURN]
+  xor al, 1
+  call has_mating_material
+  mov al, ST_TIMEOUT
+  jc @@set
+  mov al, ST_TIMEOUT_DRAW
+@@set:
+  mov [GAME_STATUS], al
+  mov [UI_STATE], UI_GAME_OVER
+  call draw_game
+@@done:
+  pop ax
+  ret
+endp
+
 ; Evaluates the position and ends the game on checkmate or a draw
 ; Input: Nothing
 ; Output: Nothing
@@ -321,6 +377,8 @@ proc draw_game
 
   call draw_board
   call draw_sidebar
+  call game_running
+  call draw_clocks
 
   ; SI = Status message
   mov si, offset S_GAME_OVER
@@ -379,7 +437,10 @@ proc draw_result_box
   ; Title: the winner (the side NOT to move), or draw
   mov si, offset S_DRAW
   cmp [GAME_STATUS], ST_CHECKMATE
+  je @@winner
+  cmp [GAME_STATUS], ST_TIMEOUT
   jne @@title
+@@winner:
   mov si, offset S_WHITE_WINS
   cmp [WHITE_TURN], 0
   je @@title

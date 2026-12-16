@@ -8,6 +8,8 @@ ST_STALEMATE EQU 3
 ST_DRAW_MATERIAL EQU 4
 ST_DRAW_50 EQU 5
 ST_DRAW_REPETITION EQU 6
+ST_TIMEOUT EQU 7 ; The side to move ran out of time and lost
+ST_TIMEOUT_DRAW EQU 8 ; The side to move ran out of time, but the opponent can't checkmate
 
 DATASEG
 global MOVE_LIST:word:MAX_MOVES, MOVE_COUNT:word, GAME_STATUS:byte
@@ -15,5 +17,5 @@ global MOVE_LIST:word:MAX_MOVES, MOVE_COUNT:word, GAME_STATUS:byte
 CODESEG
 global is_move_legal:proc, find_legal_move:proc
 global gen_pseudo_moves:proc, gen_legal_moves:proc, has_legal_move:proc, move_leaves_check:proc
-global evaluate_status:proc, is_insufficient_material:proc
+global evaluate_status:proc, is_insufficient_material:proc, has_mating_material:proc
 global is_square_attacked:proc, in_check:proc, find_king:proc, step_cords:proc
