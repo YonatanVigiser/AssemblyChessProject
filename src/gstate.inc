@@ -6,4 +6,4 @@ global MOVES_HISTORY_STACK_CURRENT:word
 
 CODESEG
 global state_undo_move:proc, state_redo_move:proc, state_flip_turn:proc, make_move:proc
-global apply_move:proc, state_reset:proc
+global apply_move:proc, state_reset:proc, state_can_undo:proc, state_can_redo:proc
