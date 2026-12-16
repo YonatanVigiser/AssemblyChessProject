@@ -11,6 +11,7 @@ include "pieces.inc"
 include "move.inc"
 include "actions.inc"
 include "colors.inc"
+include "screen.inc"
 include "board.inc"
 include "input.inc"
 include "text.inc"
@@ -21,6 +22,12 @@ include "sidebar.inc"
 
 STATUS_ROW EQU 1
 STATUS_COL EQU 12 ; Above the board
+
+; Game result box, over the center of the board
+RESULT_BOX_WIDTH EQU 128
+RESULT_BOX_HEIGHT EQU 56
+RESULT_BOX_X EQU BOARD_DRAWING_START_X
+RESULT_BOX_Y EQU BOARD_DRAWING_START_Y + (8 * SQUARE_SIZE - RESULT_BOX_HEIGHT) / 2
 
 DATASEG
   UI_STATE db UI_IDLE
@@ -33,6 +40,24 @@ DATASEG
   S_BLACK_TO_MOVE db " Black to move  ", 0
   S_CHOOSE_PROMO  db "Choose promotion", 0
   S_GAME_OVER     db "   Game over    ", 0
+  S_WHITE_IN_CHECK db "White in check! ", 0
+  S_BLACK_IN_CHECK db "Black in check! ", 0
+
+  ; Result box texts. Reasons are indexed by GAME_STATUS - ST_CHECKMATE
+  S_WHITE_WINS db "White wins!", 0
+  S_BLACK_WINS db "Black wins!", 0
+  S_DRAW db "Draw", 0
+  RESULT_REASON1 dw offset S_BY_CHECKMATE, offset S_BY_STALEMATE, offset S_INSUFFICIENT, offset S_FIFTY_MOVES, offset S_THREEFOLD
+  RESULT_REASON2 dw offset S_EMPTY, offset S_EMPTY, offset S_MATERIAL, offset S_EMPTY, offset S_REPETITION
+  S_BY_CHECKMATE db "by checkmate", 0
+  S_BY_STALEMATE db "by stalemate", 0
+  S_INSUFFICIENT db "insufficient", 0
+  S_MATERIAL db "material", 0
+  S_FIFTY_MOVES db "50-move rule", 0
+  S_THREEFOLD db "threefold", 0
+  S_REPETITION db "repetition", 0
+  S_EMPTY db 0
+  S_RESULT_HINT db "Undo or Restart", 0
 CODESEG
 
 ; Runs a game until the player exits
@@ -224,6 +249,13 @@ proc on_menu
 @@undo:
   cmp bx, MENU_UNDO
   jne @@redo
+  ; A pending promotion is not a move yet: undo only cancels it
+  cmp [UI_STATE], UI_AWAIT_PROMO
+  jne @@undo_move
+  call cancel_selection
+  call draw_game
+  jmp @@done
+@@undo_move:
   call state_undo_move
   call after_position_change
   jmp @@done
@@ -269,13 +301,13 @@ proc after_position_change
   ret
 endp
 
-; Ends the game when the side to move has no legal move (checkmate / stalemate).
-; The full end of game detection & messages come with the game status evaluation.
+; Evaluates the position and ends the game on checkmate or a draw
 ; Input: Nothing
 ; Output: Nothing
 proc update_game_status
-  call has_legal_move
-  jc @@done
+  call evaluate_status
+  cmp [GAME_STATUS], ST_CHECKMATE
+  jb @@done
   mov [UI_STATE], UI_GAME_OVER
 @@done:
   ret
@@ -292,24 +324,123 @@ proc draw_game
 
   ; SI = Status message
   mov si, offset S_GAME_OVER
+  mov cx, (SCREEN_BG_COLOR SHL 8) OR MESSAGE_COLOR
   cmp [UI_STATE], UI_GAME_OVER
-  je @@status
+  je @@print
   mov si, offset S_CHOOSE_PROMO
   cmp [UI_STATE], UI_AWAIT_PROMO
-  je @@status
-  mov si, offset S_WHITE_TO_MOVE
-  cmp [WHITE_TURN], 1
-  je @@status
-  mov si, offset S_BLACK_TO_MOVE
-@@status:
+  je @@print
+  ; Side to move, in check or not
+  mov cx, (SCREEN_BG_COLOR SHL 8) OR CHECK_COLOR
+  mov si, offset S_WHITE_IN_CHECK
+  mov di, offset S_BLACK_IN_CHECK
+  cmp [GAME_STATUS], ST_CHECK
+  je @@side
   mov cx, (SCREEN_BG_COLOR SHL 8) OR TEXT_COLOR
-  cmp [UI_STATE], UI_AWAIT_PROMO
-  jne @@print
-  mov cx, (SCREEN_BG_COLOR SHL 8) OR MESSAGE_COLOR
+  mov si, offset S_WHITE_TO_MOVE
+  mov di, offset S_BLACK_TO_MOVE
+@@side:
+  cmp [WHITE_TURN], 1
+  je @@print
+  mov si, di
 @@print:
   mov dh, STATUS_ROW
   mov dl, STATUS_COL
   call print_string
+
+  cmp [UI_STATE], UI_GAME_OVER
+  jne @@done
+  call draw_result_box
+@@done:
+  popa
+  ret
+endp
+
+; Draws the game result box over the center of the board
+; Input: Nothing
+; Output: Nothing
+proc draw_result_box
+  pusha
+
+  ; Frame + background
+  mov ax, RESULT_BOX_X
+  mov bx, RESULT_BOX_Y
+  mov cx, RESULT_BOX_WIDTH
+  mov dx, RESULT_BOX_HEIGHT
+  mov si, MESSAGE_COLOR
+  call fill_rect
+  inc ax
+  inc bx
+  sub cx, 2
+  sub dx, 2
+  mov si, BUTTON_BG_COLOR
+  call fill_rect
+
+  ; Title: the winner (the side NOT to move), or draw
+  mov si, offset S_DRAW
+  cmp [GAME_STATUS], ST_CHECKMATE
+  jne @@title
+  mov si, offset S_WHITE_WINS
+  cmp [WHITE_TURN], 0
+  je @@title
+  mov si, offset S_BLACK_WINS
+@@title:
+  mov bx, RESULT_BOX_Y + 6
+  mov cl, MESSAGE_COLOR
+  call print_centered
+
+  ; Reason (up to 2 lines)
+  xor bh, bh
+  mov bl, [GAME_STATUS]
+  sub bl, ST_CHECKMATE
+  shl bx, 1
+  push bx
+  mov si, [RESULT_REASON1 + bx]
+  mov bx, RESULT_BOX_Y + 20
+  mov cl, TEXT_COLOR
+  call print_centered
+  pop bx
+  mov si, [RESULT_REASON2 + bx]
+  mov bx, RESULT_BOX_Y + 30
+  call print_centered
+
+  ; Hint
+  mov si, offset S_RESULT_HINT
+  mov bx, RESULT_BOX_Y + RESULT_BOX_HEIGHT - 14
+  mov cl, BUTTON_DISABLED_TEXT_COLOR
+  call print_centered
+
+  popa
+  ret
+endp
+
+; Prints a string centered in the result box, on a transparent background
+; Input:
+;   SI = String (0-terminated)
+;   BX = Pixel Y
+;   CL = Color
+; Output: Nothing
+proc print_centered
+  pusha
+
+  ; AX = Length
+  xor ax, ax
+  mov di, si
+@@length:
+  cmp [byte di], 0
+  je @@x
+  inc ax
+  inc di
+  jmp @@length
+@@x:
+  ; AX = Box X + (Box width - length * 8) / 2
+  shl ax, 3
+  neg ax
+  add ax, RESULT_BOX_WIDTH
+  shr ax, 1
+  add ax, RESULT_BOX_X
+  mov ch, TRANSPARENT_COLOR
+  call print_string_px
 
   popa
   ret

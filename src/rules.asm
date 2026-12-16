@@ -18,6 +18,8 @@ DATASEG
   MOVE_LIST dw MAX_MOVES dup(0) ; Move records
   MOVE_COUNT dw 0
 
+  GAME_STATUS db ST_ONGOING
+
   GEN_COLOR db 0 ; Color of the side the moves are generated for
   TRIAL_SAVE db SIZE HistEntry dup(0) ; History slot saved around a legality trial (it may hold a redo move)
 
@@ -646,6 +648,7 @@ proc move_leaves_check
   mov ax, bx
 
   mov dl, [WHITE_TURN] ; DL = Mover color
+  mov [TRIAL_MODE], 1
   call apply_move
   mov al, dl
   call find_king
@@ -659,6 +662,8 @@ proc move_leaves_check
 @@take_back:
   pushf
   call state_undo_move
+
+  mov [TRIAL_MODE], 0
 
   ; Restore the history slot
   mov si, offset TRIAL_SAVE
@@ -810,6 +815,110 @@ proc find_legal_move
   pop dx
   pop cx
   pop bx
+  ret
+endp
+
+; Checks if neither side can ever checkmate: no pawns, rooks or queens, and at most one minor piece,
+; or only bishops, all on squares of the same color
+; Input: Nothing
+; Output:
+;   CF = Set if the material is insufficient
+proc is_insufficient_material
+  pusha
+
+  xor cx, cx ; CL = Knights, CH = Bishops on light squares
+  xor dx, dx ; DL = Bishops on dark squares
+  xor bx, bx
+@@square:
+  call board_get_piece
+  and al, MASK pcType
+  cmp al, PAWN
+  je @@sufficient
+  cmp al, ROOK
+  je @@sufficient
+  cmp al, QUEEN
+  je @@sufficient
+  cmp al, KNIGHT
+  jne @@bishop
+  inc cl
+  jmp @@next_square
+@@bishop:
+  cmp al, BISHOP
+  jne @@next_square
+  ; Square color = (X + Y) & 1
+  mov ax, bx
+  shr ax, bcY
+  add ax, bx
+  test al, 1
+  jz @@light
+  inc dl
+  jmp @@next_square
+@@light:
+  inc ch
+@@next_square:
+  inc bx
+  cmp bx, 64
+  jb @@square
+
+  ; At most one minor piece
+  mov al, cl
+  add al, ch
+  add al, dl
+  cmp al, 1
+  jbe @@insufficient
+  ; Only bishops, all on one square color
+  test cl, cl
+  jnz @@sufficient
+  test ch, ch
+  jz @@insufficient
+  test dl, dl
+  jz @@insufficient
+
+@@sufficient:
+  popa
+  clc
+  ret
+@@insufficient:
+  popa
+  stc
+  ret
+endp
+
+; Evaluates the position of the side to move into GAME_STATUS. Overwrites MOVE_LIST.
+; Input: Nothing
+; Output:
+;   GAME_STATUS
+proc evaluate_status
+  pusha
+
+  call has_legal_move
+  jc @@draws
+  mov al, ST_STALEMATE
+  call in_check
+  jnc @@set
+  mov al, ST_CHECKMATE
+  jmp @@set
+
+@@draws:
+  mov al, ST_DRAW_MATERIAL
+  call is_insufficient_material
+  jc @@set
+  mov al, ST_DRAW_50
+  cmp [HALFMOVE_CLOCK], FIFTY_MOVE_LIMIT
+  jae @@set
+  call state_repetition_count
+  cmp ax, 2
+  mov al, ST_DRAW_REPETITION
+  jae @@set
+
+  mov al, ST_CHECK
+  call in_check
+  jc @@set
+  mov al, ST_ONGOING
+
+@@set:
+  mov [GAME_STATUS], al
+  popa
   ret
 endp
 

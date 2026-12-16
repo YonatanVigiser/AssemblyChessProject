@@ -8,13 +8,14 @@ JUMPS
 ; Perft test: counts the legal move tree leaves of known positions to a fixed depth and compares them
 ; to the published results (https://www.chessprogramming.org/Perft_Results).
 ; It exercises move generation, check detection and apply_move / state_undo_move.
-; Built by tests/run_tests.sh in place of main.asm. Writes the results to stdout and C:\PERFT.TXT.
+; Built by tests/run_tests.sh in place of main.asm.
 
 include "pieces.inc"
 include "move.inc"
 include "board.inc"
 include "gstate.inc"
 include "rules.inc"
+include "testlib.inc"
 
 MAX_DEPTH EQU 4
 
@@ -41,11 +42,8 @@ DATASEG
   dd 62379
   db 0 ; End
 
-  PIECE_CHARS db "PNBRQKpnbrqk"
-
   PERFT_LISTS dw (MAX_DEPTH + 1) * MAX_MOVES dup(0) ; Move list per depth
 
-  FAILS dw 0
   CASE_NUMBER dw 0
   CASE_DEPTH dw 0
   EXPECTED_LOW dw 0
@@ -55,110 +53,7 @@ DATASEG
   S_DEPTH db " depth ", 0
   S_GOT db " got ", 0
   S_EXPECTED db " expected ", 0
-  S_OK db " OK", 13, 10, 0
-  S_FAIL db " FAIL", 13, 10, 0
-  S_ALL_OK db "ALL OK", 13, 10, 0
-  S_FAILED db "FAILED", 13, 10, 0
-  FILE_NAME db "C:\PERFT.TXT", 0
-
-  RESULT_BUF db 1024 dup(0)
 CODESEG
-
-; Sets up a position from a FEN prefix (placement, side to move, castling rights)
-; Input:
-;   SI = FEN (0-terminated)
-; Output: Nothing
-proc set_fen
-  pusha
-
-  ; Empty board, fresh state
-  call board_reset
-  xor bx, bx
-@@clear:
-  mov al, EMPTY_PIECE
-  call board_place_piece
-  inc bx
-  cmp bx, 64
-  jb @@clear
-  call state_reset
-  mov [CASTLING_STATE], 0
-
-  xor dx, dx ; DL = X, DH = Y
-@@placement:
-  lodsb
-  cmp al, ' '
-  je @@side
-  cmp al, '/'
-  jne @@digit
-  inc dh
-  xor dl, dl
-  jmp @@placement
-@@digit:
-  cmp al, '1'
-  jb @@piece
-  cmp al, '8'
-  ja @@piece
-  sub al, '0'
-  add dl, al
-  jmp @@placement
-@@piece:
-  mov di, offset PIECE_CHARS
-  mov cx, 12
-  repne scasb
-  jne @@placement ; Unknown char
-  ; AX = index (0-11): type = index % 6 + 1, color = index < 6 (white)
-  mov ax, 11
-  sub ax, cx
-  mov bl, 6
-  div bl ; AL = 0 white / 1 black, AH = type - 1
-  xor al, 1
-  shl al, pcColor
-  inc ah
-  or al, ah
-  ; BX = Y * 8 + X
-  xor bx, bx
-  mov bl, dh
-  shl bl, bcY
-  or bl, dl
-  call board_place_piece
-  inc dl
-  jmp @@placement
-
-@@side:
-  lodsb
-  mov [WHITE_TURN], 1
-  cmp al, 'w'
-  je @@castling
-  mov [WHITE_TURN], 0
-@@castling:
-  lodsb ; Space
-@@castling_char:
-  lodsb
-  cmp al, 'K'
-  jne @@white_queen
-  or [CASTLING_STATE], MASK csWhiteK
-@@white_queen:
-  cmp al, 'Q'
-  jne @@black_king
-  or [CASTLING_STATE], MASK csWhiteQ
-@@black_king:
-  cmp al, 'k'
-  jne @@black_queen
-  or [CASTLING_STATE], MASK csBlackK
-@@black_queen:
-  cmp al, 'q'
-  jne @@next_castling_char
-  or [CASTLING_STATE], MASK csBlackQ
-@@next_castling_char:
-  test al, al
-  jz @@done
-  cmp al, ' '
-  jne @@castling_char
-
-@@done:
-  popa
-  ret
-endp
 
 ; Counts the leaves of the legal move tree
 ; Input:
@@ -221,77 +116,11 @@ proc perft
   ret
 endp
 
-; Appends a 0-terminated string
-; Input:
-;   SI = String
-;   DI = Destination
-; Output:
-;   DI = After the appended string
-proc append_string
-  push ax
-  push si
-@@char:
-  lodsb
-  test al, al
-  jz @@done
-  stosb
-  jmp @@char
-@@done:
-  pop si
-  pop ax
-  ret
-endp
-
-; Appends an unsigned 32 bit number in decimal
-; Input:
-;   DX:AX = Number
-;   DI = Destination
-; Output:
-;   DI = After the appended number
-proc append_number
-  push ax
-  push bx
-  push cx
-  push dx
-  push si
-
-  mov bx, 10
-  xor cx, cx
-@@divide:
-  ; DX:AX /= 10, the remainder is the next digit
-  mov si, ax
-  mov ax, dx
-  xor dx, dx
-  div bx
-  xchg ax, si
-  div bx
-  push dx
-  inc cx
-  mov dx, si
-  mov si, ax
-  or si, dx
-  jnz @@divide
-@@digit:
-  pop ax
-  add al, '0'
-  stosb
-  loop @@digit
-
-  pop si
-  pop dx
-  pop cx
-  pop bx
-  pop ax
-  ret
-endp
-
 start:
   mov ax, @data
   mov ds, ax
-  mov es, ax
-  cld
+  call test_init
 
-  mov di, offset RESULT_BUF
   mov si, offset TESTS
 @@case:
   cmp [byte si], 0
@@ -338,56 +167,14 @@ start:
   pop dx
   pop ax
 
-  mov si, offset S_OK
   cmp ax, [EXPECTED_LOW]
-  jne @@failed
+  jne @@result
   cmp dx, [EXPECTED_HIGH]
-  je @@result
-@@failed:
-  inc [FAILS]
-  mov si, offset S_FAIL
 @@result:
-  call append_string
+  call append_result
   pop si
   jmp @@case
 
 @@finish:
-  mov si, offset S_ALL_OK
-  cmp [FAILS], 0
-  je @@summary
-  mov si, offset S_FAILED
-@@summary:
-  call append_string
-
-  ; CX = Result length
-  mov cx, di
-  sub cx, offset RESULT_BUF
-
-  ; Write to stdout
-  mov ah, 40h
-  mov bx, 1
-  mov dx, offset RESULT_BUF
-  push cx
-  int 21h
-  pop cx
-
-  ; Write to the result file
-  push cx
-  mov ah, 3Ch ; Create
-  xor cx, cx
-  mov dx, offset FILE_NAME
-  int 21h
-  pop cx
-  jc @@exit
-  mov bx, ax
-  mov ah, 40h
-  mov dx, offset RESULT_BUF
-  int 21h
-  mov ah, 3Eh ; Close
-  int 21h
-
-@@exit:
-  mov ax, [FAILS]
-  mov ah, 4Ch
-  int 21h
+  call test_finish
 END start

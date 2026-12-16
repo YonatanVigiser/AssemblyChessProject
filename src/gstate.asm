@@ -7,6 +7,7 @@ JUMPS
 include "gstate.inc"
 include "move.inc"
 include "pieces.inc"
+include "zobrist.inc"
 
 extrn board_place_piece:proc
 extrn board_get_piece:proc
@@ -17,6 +18,9 @@ DATASEG
 
     EN_PASSANT_STATE db 0
     CASTLING_STATE db 1111b
+    HALFMOVE_CLOCK db 0 ; Half moves since the last capture or pawn move
+    TRIAL_MODE db 0 ; Set while moves are only tried (legality checks): skips the position hash
+    INITIAL_HASH dw 0, 0 ; Hash of the position before the first move
 
     ; One spare entry past the end: legality trials (apply + undo) must work even when the history is full
     MOVES_HISTORY_STACK HistEntry MAX_HISTORY + 1 dup(<>)
@@ -119,6 +123,9 @@ proc state_undo_move
     mov al, [(HistEntry PTR si).heEPBefore]
     mov [EN_PASSANT_STATE], al
 
+    mov al, [(HistEntry PTR si).heHalfmoveBefore]
+    mov [HALFMOVE_CLOCK], al
+
     pop si
     pop dx
     pop bx
@@ -207,6 +214,23 @@ proc apply_move
   mov [(HistEntry PTR di).heCastlingBefore], al
   mov al, [EN_PASSANT_STATE]
   mov [(HistEntry PTR di).heEPBefore], al
+
+  ; Half move clock: reset by a capture or a pawn move
+  mov al, [HALFMOVE_CLOCK]
+  mov [(HistEntry PTR di).heHalfmoveBefore], al
+  mov al, [(HistEntry PTR di).hePiece]
+  and al, MASK pcType
+  cmp al, PAWN
+  je @@reset_halfmove
+  cmp [(HistEntry PTR di).heEaten], EMPTY_PIECE
+  jne @@reset_halfmove
+  cmp [HALFMOVE_CLOCK], 0FFh
+  je @@halfmove_done
+  inc [HALFMOVE_CLOCK]
+  jmp @@halfmove_done
+@@reset_halfmove:
+  mov [HALFMOVE_CLOCK], 0
+@@halfmove_done:
 
   ; Custom behaviour
 
@@ -373,6 +397,14 @@ proc apply_move
 @@end_apply_move:
   ; Flip the turn
   call state_flip_turn
+
+  ; Hash of the new position
+  cmp [TRIAL_MODE], 0
+  jne @@hash_done
+  call compute_hash
+  mov [(HistEntry PTR di).heHashLow], ax
+  mov [(HistEntry PTR di).heHashHigh], dx
+@@hash_done:
   add [MOVES_HISTORY_STACK_CURRENT], SIZE HistEntry
   popa
   ret
@@ -412,6 +444,103 @@ proc state_reset
   mov [EN_PASSANT_STATE], 0
   mov [MOVES_HISTORY_STACK_CURRENT], offset MOVES_HISTORY_STACK
   mov [MOVES_HISTORY_STACK_REDO_END], offset MOVES_HISTORY_STACK
+  mov [HALFMOVE_CLOCK], 0
+  call state_init_hash
+  ret
+endp
+
+; Stores the hash of the current position as the position before the first move.
+; Call after setting up a position (state_reset does it).
+; Input: Nothing
+; Output: Nothing
+proc state_init_hash
+  push ax
+  push dx
+  call compute_hash
+  mov [INITIAL_HASH], ax
+  mov [INITIAL_HASH + 2], dx
+  pop dx
+  pop ax
+  ret
+endp
+
+; Returns the hash of a position of the game
+; Input:
+;   AX = Ply (0 = the position before the first move)
+; Output:
+;   DX:AX = Hash
+proc position_hash
+  test ax, ax
+  jnz @@entry
+  mov ax, [INITIAL_HASH]
+  mov dx, [INITIAL_HASH + 2]
+  ret
+@@entry:
+  push bx
+  dec ax
+  mov bx, SIZE HistEntry
+  mul bx
+  add ax, offset MOVES_HISTORY_STACK
+  mov bx, ax
+  mov ax, [(HistEntry PTR bx).heHashLow]
+  mov dx, [(HistEntry PTR bx).heHashHigh]
+  pop bx
+  ret
+endp
+
+; Counts the earlier occurrences of the current position (same side to move), since the last
+; irreversible move. 2 means the position appears for the third time.
+; Input: Nothing
+; Output:
+;   AX = Count
+proc state_repetition_count
+  push bx
+  push cx
+  push dx
+  push si
+  push di
+  push bp
+
+  ; BP = Current ply
+  mov ax, [MOVES_HISTORY_STACK_CURRENT]
+  sub ax, offset MOVES_HISTORY_STACK
+  xor dx, dx
+  mov bx, SIZE HistEntry
+  div bx
+  mov bp, ax
+
+  ; DI:SI = Current position hash
+  call position_hash
+  mov si, ax
+  mov di, dx
+
+  xor bx, bx ; Count
+  mov cl, [HALFMOVE_CLOCK]
+  xor ch, ch ; CX = Plies that may repeat
+@@back:
+  cmp cx, 2
+  jb @@done
+  sub cx, 2
+  cmp bp, 2
+  jb @@done
+  sub bp, 2 ; Same side to move
+  mov ax, bp
+  call position_hash
+  cmp ax, si
+  jne @@back
+  cmp dx, di
+  jne @@back
+  inc bx
+  jmp @@back
+
+@@done:
+  mov ax, bx
+  pop bp
+  pop di
+  pop si
+  pop dx
+  pop cx
+  pop bx
   ret
 endp
 
